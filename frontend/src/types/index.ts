@@ -118,6 +118,43 @@ export interface Reminder {
   status: ReminderStatus
 }
 
+export interface LinkedServiceEntry {
+  id: number
+  date: string | null
+  type: ServiceType
+  description: string | null
+  cost_czk: number | null
+  is_draft: boolean
+}
+
+export interface ReminderCompletion {
+  id: number
+  reminder_id: number
+  date: string
+  mileage_km: number | null
+  note: string | null
+  service_entry_id: number | null
+  service_entry: LinkedServiceEntry | null
+  attachments: Attachment[]
+}
+
+export interface ReminderDetail extends Reminder {
+  created_at: string
+  attachments: Attachment[]
+  completions: ReminderCompletion[]
+}
+
+export interface ReminderCompleteResult {
+  reminder: Reminder
+  completion: ReminderCompletion
+}
+
+export interface ReminderCompletionInput {
+  date: string
+  mileage_km?: number | null
+  note?: string | null
+}
+
 export interface ReminderInput {
   title: string
   notes?: string | null

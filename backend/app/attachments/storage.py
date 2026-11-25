@@ -20,8 +20,8 @@ ALLOWED_CONTENT_TYPES = {
 _CHUNK_BYTES = 1024 * 1024
 
 
-def save_file(service_entry_id: int, upload: UploadFile) -> tuple[str, str, str]:
-    """Save an uploaded file under uploads_dir/<service_entry_id>/.
+def save_file(owner_dir: str, upload: UploadFile) -> tuple[str, str, str]:
+    """Save an uploaded file under uploads_dir/<owner_dir>/.
 
     Streams in chunks and stops at MAX_UPLOAD_BYTES so a mis-picked huge
     file can neither be read whole into memory nor fill the data volume
@@ -33,12 +33,12 @@ def save_file(service_entry_id: int, upload: UploadFile) -> tuple[str, str, str]
     if content_type not in ALLOWED_CONTENT_TYPES:
         raise ValueError(f"Nepodporovaný typ souboru: {content_type}")
 
-    entry_dir = Path(settings.uploads_dir) / str(service_entry_id)
-    entry_dir.mkdir(parents=True, exist_ok=True)
+    target_dir = Path(settings.uploads_dir) / owner_dir
+    target_dir.mkdir(parents=True, exist_ok=True)
 
     safe_name = Path(upload.filename or "file").name
     stored_name = f"{uuid.uuid4().hex}_{safe_name}"
-    dest = entry_dir / stored_name
+    dest = target_dir / stored_name
 
     written = 0
     try:
@@ -55,7 +55,7 @@ def save_file(service_entry_id: int, upload: UploadFile) -> tuple[str, str, str]
         dest.unlink(missing_ok=True)
         raise
 
-    relative_path = f"{service_entry_id}/{stored_name}"
+    relative_path = f"{owner_dir}/{stored_name}"
     return relative_path, safe_name, content_type
 
 
@@ -68,5 +68,17 @@ def delete_file(relative_path: str) -> None:
     path.unlink(missing_ok=True)
 
 
-def delete_entry_dir(service_entry_id: int) -> None:
-    shutil.rmtree(Path(settings.uploads_dir) / str(service_entry_id), ignore_errors=True)
+def service_entry_dir(service_entry_id: int) -> str:
+    return str(service_entry_id)
+
+
+def reminder_dir(reminder_id: int) -> str:
+    return f"reminders/{reminder_id}"
+
+
+def completion_dir(completion_id: int) -> str:
+    return f"completions/{completion_id}"
+
+
+def delete_dir(owner_dir: str) -> None:
+    shutil.rmtree(Path(settings.uploads_dir) / owner_dir, ignore_errors=True)

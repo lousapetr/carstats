@@ -41,7 +41,7 @@ def test_reminder_status_overdue_by_date(client):
 
 def test_completing_non_recurring_reminder_hides_it(client):
     reminder = client.post("/api/reminders", json={"title": "One-off task"}).json()
-    complete = client.post(f"/api/reminders/{reminder['id']}/complete").json()
+    complete = client.post(f"/api/reminders/{reminder['id']}/complete").json()["reminder"]
     assert complete["completed_at"] is not None
     assert client.get("/api/reminders").json() == []
 
@@ -55,7 +55,7 @@ def test_completing_recurring_reminder_rolls_forward(client):
         "/api/reminders",
         json={"title": "Oil change", "due_mileage_km": 10600, "recurrence_km": 10000},
     ).json()
-    completed = client.post(f"/api/reminders/{reminder['id']}/complete").json()
+    completed = client.post(f"/api/reminders/{reminder['id']}/complete").json()["reminder"]
     assert completed["completed_at"] is None
     assert completed["due_mileage_km"] == 20600
     assert completed["status"] == "ok"
@@ -96,7 +96,7 @@ def test_completing_reminder_recurring_by_days_without_due_date(client):
     ).json()
     assert reminder["due_date"] is None
 
-    completed = client.post(f"/api/reminders/{reminder['id']}/complete").json()
+    completed = client.post(f"/api/reminders/{reminder['id']}/complete").json()["reminder"]
     assert completed["completed_at"] is None
     assert completed["due_date"] == str(date.today() + timedelta(days=180))
     assert completed["status"] == "ok"
@@ -112,7 +112,7 @@ def test_completing_reminder_recurring_by_km_without_due_mileage(client):
     ).json()
     assert reminder["due_mileage_km"] is None
 
-    completed = client.post(f"/api/reminders/{reminder['id']}/complete").json()
+    completed = client.post(f"/api/reminders/{reminder['id']}/complete").json()["reminder"]
     assert completed["completed_at"] is None
     assert completed["due_mileage_km"] == 25000
     assert completed["status"] == "ok"
@@ -155,7 +155,7 @@ def test_completing_recurring_reminder_always_moves_due_date_forward(client):
 
     previous_due = date.fromisoformat(reminder["due_date"])
     for _ in range(3):
-        completed = client.post(f"/api/reminders/{reminder['id']}/complete").json()
+        completed = client.post(f"/api/reminders/{reminder['id']}/complete").json()["reminder"]
         due = date.fromisoformat(completed["due_date"])
         assert due > previous_due
         assert due > date.today()

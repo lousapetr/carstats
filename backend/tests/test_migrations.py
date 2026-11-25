@@ -73,3 +73,96 @@ def test_draft_downgrade_deletes_drafts_and_their_files(
     assert [row[0] for row in attached] == [2]
     assert not (uploads / "1").exists()
     assert (uploads / "2" / "f.pdf").exists()
+
+
+def _alembic_config() -> Config:
+    config = Config()
+    config.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    return config
+
+
+def test_reminder_history_upgrade_backfills_completed_reminders(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = f"sqlite:///{tmp_path / 'backfill.db'}"
+    monkeypatch.setattr(settings, "database_url", url)
+    config = _alembic_config()
+    command.upgrade(config, "a3f1c8e27b90")
+    engine = create_engine(url)
+    with engine.begin() as connection:
+        for reminder_id, completed_at in ((1, "2026-05-04 10:00:00"), (2, None)):
+            connection.execute(
+                text(
+                    "INSERT INTO reminder (id, title, completed_at, created_at)"
+                    " VALUES (:id, 'r', :c, '2026-01-01 00:00:00')"
+                ),
+                {"id": reminder_id, "c": completed_at},
+            )
+    engine.dispose()
+
+    command.upgrade(config, "head")
+
+    engine = create_engine(url)
+    with engine.connect() as connection:
+        rows = connection.execute(
+            text("SELECT reminder_id, date, mileage_km, note FROM remindercompletion")
+        ).all()
+    engine.dispose()
+    assert [tuple(row) for row in rows] == [(1, "2026-05-04", None, None)]
+
+
+def test_reminder_history_downgrade_drops_its_attachments_and_files(
+    migrated_db_url: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uploads = tmp_path / "uploads"
+    monkeypatch.setattr(settings, "uploads_dir", str(uploads))
+    paths = {
+        "service": "1/f.pdf",
+        "reminder": "reminders/1/f.pdf",
+        "completion": "completions/1/f.pdf",
+    }
+    for relative in paths.values():
+        (uploads / relative).parent.mkdir(parents=True, exist_ok=True)
+        (uploads / relative).write_bytes(b"x")
+    engine = create_engine(migrated_db_url)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO serviceentry (id, date, mileage_km, type, cost, currency,"
+                " exchange_rate, created_at, is_draft)"
+                " VALUES (1, '2026-08-01', 1000, 'other', 5, 'CZK', 1, '2026-08-01', 0)"
+            )
+        )
+        connection.execute(
+            text("INSERT INTO reminder (id, title, created_at) VALUES (1, 'r', '2026-01-01')")
+        )
+        connection.execute(
+            text(
+                "INSERT INTO remindercompletion (id, reminder_id, date, created_at)"
+                " VALUES (1, 1, '2026-08-01', '2026-08-01')"
+            )
+        )
+        for column, key in (
+            ("service_entry_id", "service"),
+            ("reminder_id", "reminder"),
+            ("reminder_completion_id", "completion"),
+        ):
+            connection.execute(
+                text(
+                    f"INSERT INTO attachment ({column}, filename, content_type, path,"
+                    " uploaded_at) VALUES (1, 'f.pdf', 'application/pdf', :p, '2026-08-01')"
+                ),
+                {"p": paths[key]},
+            )
+    engine.dispose()
+
+    command.downgrade(_alembic_config(), "a3f1c8e27b90")
+
+    engine = create_engine(migrated_db_url)
+    with engine.connect() as connection:
+        remaining = connection.execute(text("SELECT path FROM attachment")).scalars().all()
+    engine.dispose()
+    assert remaining == [paths["service"]]
+    assert (uploads / paths["service"]).exists()
+    assert not (uploads / "reminders" / "1").exists()
+    assert not (uploads / "completions" / "1").exists()

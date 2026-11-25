@@ -128,7 +128,7 @@ def delete_entry(db: Session, entry: ServiceEntry) -> None:
     db.delete(entry)
     db.commit()
     # Files go only after the commit, so a failed delete never leaves rows pointing at nothing.
-    storage.delete_entry_dir(entry_id)
+    storage.delete_dir(storage.service_entry_dir(entry_id))
     recalculate_current_mileage(db)
 
 
@@ -151,5 +151,6 @@ def list_entries(db: Session) -> list[ServiceEntryRead]:
     for attachment in db.exec(
         select(Attachment).where(col(Attachment.service_entry_id).in_(entry_ids))
     ).all():
-        by_entry[attachment.service_entry_id].append(attachment)
+        if attachment.service_entry_id is not None:
+            by_entry[attachment.service_entry_id].append(attachment)
     return [_to_read(entry, by_entry[entry.id]) for entry in entries if entry.id is not None]

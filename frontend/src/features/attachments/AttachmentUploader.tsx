@@ -1,7 +1,7 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { type QueryKey, useMutation, useQueryClient } from '@tanstack/react-query'
 import { type ChangeEvent, useRef, useState } from 'react'
 import { mutationErrorMessage } from '../../api/errors'
-import { maintenanceApi } from '../../api/maintenance'
+import { attachmentsApi } from '../../api/attachments'
 import { Button } from '../../components/ui/Button'
 import { confirmDialog } from '../../lib/confirmBus'
 import type { Attachment } from '../../types'
@@ -10,25 +10,29 @@ import type { Attachment } from '../../types'
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
 export function AttachmentUploader({
-  entryId,
   attachments,
+  upload,
+  invalidateKey,
+  addLabel = '+ Přidat fakturu/fotku',
 }: {
-  entryId: number
   attachments: Attachment[]
+  upload: (file: File) => Promise<Attachment>
+  invalidateKey: QueryKey
+  addLabel?: string
 }) {
   const queryClient = useQueryClient()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [sizeError, setSizeError] = useState<string | null>(null)
 
   const uploadMutation = useMutation({
-    mutationFn: (file: File) => maintenanceApi.uploadAttachment(entryId, file),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['service-entries'] }),
+    mutationFn: upload,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: invalidateKey }),
     meta: { successMessage: 'Příloha nahrána.' },
   })
 
   const deleteMutation = useMutation({
-    mutationFn: (attachmentId: number) => maintenanceApi.deleteAttachment(attachmentId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['service-entries'] }),
+    mutationFn: (attachmentId: number) => attachmentsApi.remove(attachmentId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: invalidateKey }),
   })
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -60,7 +64,7 @@ export function AttachmentUploader({
             className="flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-300"
           >
             <a
-              href={maintenanceApi.attachmentDownloadUrl(attachment.id)}
+              href={attachmentsApi.downloadUrl(attachment.id)}
               target="_blank"
               rel="noreferrer"
               className="underline underline-offset-2"
@@ -94,7 +98,7 @@ export function AttachmentUploader({
           onClick={() => fileInputRef.current?.click()}
           disabled={uploadMutation.isPending}
         >
-          {uploadMutation.isPending ? 'Nahrávám…' : '+ Přidat fakturu/fotku'}
+          {uploadMutation.isPending ? 'Nahrávám…' : addLabel}
         </Button>
       </div>
       {error && (
