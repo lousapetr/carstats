@@ -12,7 +12,9 @@ const STATUS_LABELS: Record<ReminderStatus, string> = {
   overdue: 'Po termínu',
 }
 
+/** Only a reminder that needs attention gets a badge. */
 export function StatusBadge({ status }: { status: ReminderStatus }) {
+  if (status === 'ok') return null
   return (
     <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_CLASSES[status]}`}>
       {STATUS_LABELS[status]}

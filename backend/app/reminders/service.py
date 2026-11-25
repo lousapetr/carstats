@@ -78,7 +78,11 @@ def list_active_reminders(db: Session) -> list[ReminderRead]:
 
 def list_reminders(db: Session, completed: bool) -> list[ReminderRead]:
     if not completed:
-        return list_active_reminders(db)
+        # Undated ones first, then by due date; the dashboard keeps its by-status order.
+        return sorted(
+            list_active_reminders(db),
+            key=lambda r: (r.due_date is not None, r.due_date or date.min, r.id),
+        )
     current_mileage_km = get_or_create_profile(db).current_mileage_km
     today = date.today()
     reminders = db.exec(
@@ -199,6 +203,14 @@ def _ensure_not_duplicate(
 def create_reminder(
     db: Session, data: ReminderCreate, *, allow_duplicate: bool = False
 ) -> ReminderRead:
+    # A recurrence without its due field starts its first interval today / at the current km.
+    updates: dict[str, object] = {}
+    if data.due_date is None and data.recurrence_days is not None:
+        updates["due_date"] = date.today() + timedelta(days=data.recurrence_days)
+    if data.due_mileage_km is None and data.recurrence_km is not None:
+        current_mileage_km = get_or_create_profile(db).current_mileage_km
+        updates["due_mileage_km"] = current_mileage_km + data.recurrence_km
+    data = data.model_copy(update=updates)
     if not allow_duplicate:
         _ensure_not_duplicate(
             db, data.title, data.due_date, data.due_mileage_km, exclude_id=None
@@ -243,12 +255,8 @@ def complete_reminder(
     """Mark done and record the completion. If the reminder recurs, roll it forward instead
     of hiding it.
 
-    The roll-forward is based on today / the current mileage; the completion's own
-    date and km are history only.
-
-    A recurrence with no due field yet (the form allows it) still rolls
-    forward, seeded from today / the current mileage — otherwise "Hotovo"
-    would be a no-op and the reminder could never leave the active list.
+    The next due date / km is always today / the current mileage plus the interval,
+    whatever the old due values were; the completion's own date and km are history only.
     """
     assert reminder.id is not None
     if reminder.completed_at is not None:
@@ -267,13 +275,11 @@ def complete_reminder(
 
     rolled = False
     if reminder.recurrence_days is not None:
-        base = max(reminder.due_date, date.today()) if reminder.due_date else date.today()
-        reminder.due_date = base + timedelta(days=reminder.recurrence_days)
+        reminder.due_date = date.today() + timedelta(days=reminder.recurrence_days)
         rolled = True
     if reminder.recurrence_km is not None:
         profile = get_or_create_profile(db)
-        base_mileage = max(reminder.due_mileage_km or 0, profile.current_mileage_km)
-        reminder.due_mileage_km = base_mileage + reminder.recurrence_km
+        reminder.due_mileage_km = profile.current_mileage_km + reminder.recurrence_km
         rolled = True
 
     reminder.completed_at = None if rolled else datetime.now(UTC)

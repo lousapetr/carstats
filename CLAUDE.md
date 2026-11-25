@@ -124,8 +124,11 @@ repeat gets the clearer message.
 ### Reminders: completion history
 
 Every `POST /reminders/{id}/complete` records a `ReminderCompletion` (date, optional km, note) and
-applies the roll-forward in one commit; the roll-forward is always computed from *today* / the car's
-current mileage, never from the completion's own date or km, which are history only. A completed
+applies the roll-forward in one commit; the next due date / km is always *today* / the car's current
+mileage plus the interval — never the old due values, and never the completion's own date or km,
+which are history only. Creating a recurring reminder without the matching due field seeds it the
+same way. The `/reminders` list orders undated ones first, then by due date; the dashboard keeps its
+by-status order. A completed
 non-recurring reminder can be reopened (`/reopen`, duplicate-guarded like a create, `?force=true`
 bypasses). Completions are editable and deletable without touching the schedule. Completion mileage
 is not validated and never feeds `recalculate_current_mileage`.

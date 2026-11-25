@@ -130,6 +130,12 @@ function CompletionItem({ reminder, completion }: { reminder: ReminderDetail; co
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reminders'] }),
   })
 
+  const unlinkMutation = useMutation({
+    mutationFn: () => completionsApi.link(completion.id, null),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reminders'] }),
+    meta: { successMessage: 'Servisní záznam odpojen.' },
+  })
+
   const entry = completion.service_entry
   const actions = [
     { label: 'Upravit', onClick: () => setEditing(true) },
@@ -146,7 +152,7 @@ function CompletionItem({ reminder, completion }: { reminder: ReminderDetail; co
               }),
           },
         ]
-      : []),
+      : [{ label: 'Odpojit servisní záznam', onClick: () => unlinkMutation.mutate() }]),
     {
       label: 'Smazat',
       danger: true,
@@ -286,15 +292,17 @@ export function ReminderDetailPage() {
 
   const actions = [
     { label: 'Upravit', onClick: () => setEditing(true) },
-    completed
-      ? {
-          label: 'Obnovit',
-          onClick: () =>
-            void submitConfirmingDuplicate((force) => reopenMutation.mutateAsync(force)).catch(
-              () => undefined,
-            ),
-        }
-      : { label: 'Hotovo', onClick: () => setCompleting(true) },
+    ...(completed
+      ? [
+          {
+            label: 'Obnovit',
+            onClick: () =>
+              void submitConfirmingDuplicate((force) => reopenMutation.mutateAsync(force)).catch(
+                () => undefined,
+              ),
+          },
+        ]
+      : []),
     {
       label: 'Smazat',
       danger: true,
@@ -320,7 +328,14 @@ export function ReminderDetailPage() {
             <StatusBadge status={reminder.status} />
           )}
         </div>
-        <ActionMenu actions={actions} />
+        <div className="flex shrink-0 items-center gap-1">
+          {!completed && (
+            <Button type="button" onClick={() => setCompleting(true)}>
+              Hotovo
+            </Button>
+          )}
+          <ActionMenu actions={actions} />
+        </div>
       </div>
 
       {editing && (

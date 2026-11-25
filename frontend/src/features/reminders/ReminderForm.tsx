@@ -44,6 +44,7 @@ export function ReminderForm({
     register,
     handleSubmit,
     reset,
+    watch,
     formState: { errors, isSubmitting: isFormSubmitting },
   } = useForm<ReminderFormInput, unknown, ReminderFormValues>({
     resolver: zodResolver(schema),
@@ -74,7 +75,12 @@ export function ReminderForm({
         </Field>
       </div>
       <Field label="Termín (volitelné)" error={errors.due_date?.message}>
-        <input type="date" className={dateInputClass} {...register('due_date')} />
+        <input
+          type="date"
+          // An empty, unfocused date input hides the browser's mm/dd/yyyy placeholder.
+          className={`${dateInputClass} ${watch('due_date') ? '' : '[&:not(:focus)::-webkit-datetime-edit]:text-transparent'}`}
+          {...register('due_date')}
+        />
       </Field>
       <Field label="Najeto km (volitelné)" error={errors.due_mileage_km?.message}>
         <input type="number" step="1" className={inputClass} {...register('due_mileage_km')} />

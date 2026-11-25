@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { remindersApi } from '../../api/reminders'
 import { ActionMenu } from '../../components/ui/ActionMenu'
+import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { ErrorState } from '../../components/ui/ErrorState'
 import { LoadingState } from '../../components/ui/LoadingState'
@@ -143,13 +144,21 @@ export function RemindersPage() {
                   `Při ${formatKm(reminder.due_mileage_km)}`}
               </div>
             </div>
+            <div className="flex shrink-0 items-center gap-1">
+            {view === 'active' && (
+              <Button
+                type="button"
+                variant="secondary"
+                className="px-2.5 py-1 text-xs"
+                onClick={() => setCompleting(reminder)}
+              >
+                Hotovo
+              </Button>
+            )}
             <ActionMenu
               actions={[
                 ...(view === 'active'
-                  ? [
-                      { label: 'Upravit', onClick: () => setEditingReminder(reminder) },
-                      { label: 'Hotovo', onClick: () => setCompleting(reminder) },
-                    ]
+                  ? [{ label: 'Upravit', onClick: () => setEditingReminder(reminder) }]
                   : [
                       {
                         label: 'Obnovit',
@@ -170,6 +179,7 @@ export function RemindersPage() {
                 },
               ]}
             />
+            </div>
           </Card>
         ))}
         {reminders?.length === 0 && (

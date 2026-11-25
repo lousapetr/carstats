@@ -57,7 +57,7 @@ def test_completing_recurring_reminder_rolls_forward(client):
     ).json()
     completed = client.post(f"/api/reminders/{reminder['id']}/complete").json()["reminder"]
     assert completed["completed_at"] is None
-    assert completed["due_mileage_km"] == 20600
+    assert completed["due_mileage_km"] == 20000
     assert completed["status"] == "ok"
 
 
@@ -90,11 +90,12 @@ def test_delete_reminder(client):
     assert client.get("/api/reminders").json() == []
 
 
-def test_completing_reminder_recurring_by_days_without_due_date(client):
+def test_creating_reminder_recurring_by_days_seeds_due_date(client):
     reminder = client.post(
         "/api/reminders", json={"title": "Olej", "recurrence_days": 180}
     ).json()
-    assert reminder["due_date"] is None
+    assert reminder["due_date"] == str(date.today() + timedelta(days=180))
+    assert reminder["due_mileage_km"] is None
 
     completed = client.post(f"/api/reminders/{reminder['id']}/complete").json()["reminder"]
     assert completed["completed_at"] is None
@@ -102,7 +103,7 @@ def test_completing_reminder_recurring_by_days_without_due_date(client):
     assert completed["status"] == "ok"
 
 
-def test_completing_reminder_recurring_by_km_without_due_mileage(client):
+def test_creating_reminder_recurring_by_km_seeds_due_mileage(client):
     client.post(
         "/api/fuel-entries",
         json={"date": "2026-08-01", "mileage_km": 10000, "liters": 40, "price_per_liter": 1.5},
@@ -110,11 +111,17 @@ def test_completing_reminder_recurring_by_km_without_due_mileage(client):
     reminder = client.post(
         "/api/reminders", json={"title": "Olej", "recurrence_km": 15000}
     ).json()
-    assert reminder["due_mileage_km"] is None
+    assert reminder["due_mileage_km"] == 25000
+    assert reminder["due_date"] is None
+
+    client.post(
+        "/api/fuel-entries",
+        json={"date": "2026-08-02", "mileage_km": 11000, "liters": 40, "price_per_liter": 1.5},
+    )
 
     completed = client.post(f"/api/reminders/{reminder['id']}/complete").json()["reminder"]
     assert completed["completed_at"] is None
-    assert completed["due_mileage_km"] == 25000
+    assert completed["due_mileage_km"] == 26000
     assert completed["status"] == "ok"
 
 
@@ -146,21 +153,27 @@ def test_update_reminder_rejects_negative_recurrence(client):
     assert response.status_code == 422
 
 
-def test_completing_recurring_reminder_always_moves_due_date_forward(client):
+@pytest.mark.parametrize("due_offset_days", [-2000, 2])
+def test_completing_recurring_reminder_restarts_interval_from_today(client, due_offset_days):
+    due = date.today() + timedelta(days=due_offset_days)
     reminder = client.post(
         "/api/reminders",
-        json={"title": "Highway ticket", "due_date": "2020-01-01", "recurrence_days": 365},
+        json={"title": "Highway ticket", "due_date": str(due), "recurrence_days": 30},
     ).json()
-    assert reminder["status"] == "overdue"
 
-    previous_due = date.fromisoformat(reminder["due_date"])
-    for _ in range(3):
+    for _ in range(2):
         completed = client.post(f"/api/reminders/{reminder['id']}/complete").json()["reminder"]
-        due = date.fromisoformat(completed["due_date"])
-        assert due > previous_due
-        assert due > date.today()
-        assert completed["status"] != "overdue"
-        previous_due = due
+        assert completed["due_date"] == str(date.today() + timedelta(days=30))
+        assert completed["status"] == "ok"
+
+
+def test_active_reminders_list_undated_first_then_by_due_date(client):
+    today = date.today()
+    for title, due in (("B", today + timedelta(days=40)), ("A", today + timedelta(days=5))):
+        client.post("/api/reminders", json={"title": title, "due_date": str(due)})
+    client.post("/api/reminders", json={"title": "Undated", "due_mileage_km": 99999})
+    titles = [r["title"] for r in client.get("/api/reminders").json()]
+    assert titles == ["Undated", "A", "B"]
 
 
 def test_duplicate_active_reminder_is_rejected(client):
