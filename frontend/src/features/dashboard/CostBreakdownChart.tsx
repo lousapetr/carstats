@@ -116,7 +116,7 @@ export function CostBreakdownChart({
                 axisLine={false}
                 width={axisWidth}
               />
-              <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={20}>
+              <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={20} minPointSize={2}>
                 {rows.map((row) => (
                   <Cell
                     key={row.key}
