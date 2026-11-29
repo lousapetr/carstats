@@ -13,6 +13,9 @@
       "Bash(git status*)",
       "Bash(git diff*)",
       "Bash(git log*)"
+    ],
+    "ask": [
+      "mcp__github__add_issue_comment"
     ]
   }
 }
