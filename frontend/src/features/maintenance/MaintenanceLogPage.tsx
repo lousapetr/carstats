@@ -13,6 +13,7 @@ import { formatDate } from '../../lib/dates'
 import { formatCzk, formatKm, formatMoney } from '../../lib/format'
 import { SERVICE_TYPE_LABELS } from '../../lib/serviceTypes'
 import { submitConfirmingDuplicate } from '../../lib/submitConfirmingDuplicate'
+import { scrollIntoView } from '../../lib/scrollIntoView'
 import { useEditParam } from '../../lib/useEditParam'
 import type { ServiceEntry, ServiceEntryInput } from '../../types'
 import { AttachmentUploader } from '../attachments/AttachmentUploader'
@@ -62,10 +63,12 @@ export function MaintenanceLogPage() {
   const entriesQuery = useQuery({ queryKey: ['service-entries'], queryFn: maintenanceApi.list })
   const { data: entries, isPending, isError, refetch } = entriesQuery
 
-  useEditParam(entriesQuery, (entry) => {
+  const startEditing = (entry: ServiceEntry) => {
     setEditingEntry(entry)
-    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  })
+    scrollIntoView(formRef.current)
+  }
+
+  useEditParam(entriesQuery, startEditing)
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['service-entries'] })
@@ -209,7 +212,7 @@ export function MaintenanceLogPage() {
               </div>
               <ActionMenu
                 actions={[
-                  { label: 'Upravit', onClick: () => setEditingEntry(entry) },
+                  { label: 'Upravit', onClick: () => startEditing(entry) },
                   {
                     label: 'Smazat',
                     danger: true,

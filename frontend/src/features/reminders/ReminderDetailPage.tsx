@@ -17,6 +17,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import { confirmDialog } from '../../lib/confirmBus'
 import { daysFromToday, formatDate, todayIso } from '../../lib/dates'
 import { formatKm, pluralize } from '../../lib/format'
+import { scrollIntoView } from '../../lib/scrollIntoView'
 import { SERVICE_TYPE_LABELS } from '../../lib/serviceTypes'
 import { submitConfirmingDuplicate } from '../../lib/submitConfirmingDuplicate'
 import type { ReminderCompletion, ReminderDetail, ReminderInput } from '../../types'
@@ -192,7 +193,11 @@ function CompletionItem({ reminder, completion }: { reminder: ReminderDetail; co
         </div>
         <ActionMenu actions={actions} />
       </div>
-      {editing && <CompletionEditForm completion={completion} onDone={() => setEditing(false)} />}
+      {editing && (
+        <div ref={scrollIntoView}>
+          <CompletionEditForm completion={completion} onDone={() => setEditing(false)} />
+        </div>
+      )}
       <AttachmentUploader
         attachments={completion.attachments}
         upload={(file) => completionsApi.uploadAttachment(completion.id, file)}
@@ -339,19 +344,21 @@ export function ReminderDetailPage() {
       </div>
 
       {editing && (
-        <Card>
-          <ReminderForm
-            defaultValues={toFormValues(reminder)}
-            submitLabel="Uložit změny"
-            onCancel={() => setEditing(false)}
-            onSubmit={(values) =>
-              submitConfirmingDuplicate((force) =>
-                updateMutation.mutateAsync({ data: values, force }),
-              )
-            }
-            isSubmitting={updateMutation.isPending}
-          />
-        </Card>
+        <div ref={scrollIntoView}>
+          <Card>
+            <ReminderForm
+              defaultValues={toFormValues(reminder)}
+              submitLabel="Uložit změny"
+              onCancel={() => setEditing(false)}
+              onSubmit={(values) =>
+                submitConfirmingDuplicate((force) =>
+                  updateMutation.mutateAsync({ data: values, force }),
+                )
+              }
+              isSubmitting={updateMutation.isPending}
+            />
+          </Card>
+        </div>
       )}
 
       <Card className="flex flex-col gap-2">

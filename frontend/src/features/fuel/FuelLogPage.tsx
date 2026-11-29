@@ -16,6 +16,7 @@ import {
   formatMoneyPerLiter,
 } from '../../lib/format'
 import { submitConfirmingDuplicate } from '../../lib/submitConfirmingDuplicate'
+import { scrollIntoView } from '../../lib/scrollIntoView'
 import { useEditParam } from '../../lib/useEditParam'
 import type { FuelEntry, FuelEntryInput } from '../../types'
 import { FuelForm } from './FuelForm'
@@ -42,10 +43,12 @@ export function FuelLogPage() {
   const entriesQuery = useQuery({ queryKey: ['fuel-entries'], queryFn: fuelApi.list })
   const { data: entries, isPending, isError, refetch } = entriesQuery
 
-  useEditParam(entriesQuery, (entry) => {
+  const startEditing = (entry: FuelEntry) => {
     setEditingEntry(entry)
-    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  })
+    scrollIntoView(formRef.current)
+  }
+
+  useEditParam(entriesQuery, startEditing)
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['fuel-entries'] })
@@ -166,7 +169,7 @@ export function FuelLogPage() {
             </div>
             <ActionMenu
               actions={[
-                { label: 'Upravit', onClick: () => setEditingEntry(entry) },
+                { label: 'Upravit', onClick: () => startEditing(entry) },
                 {
                   label: 'Smazat',
                   danger: true,
