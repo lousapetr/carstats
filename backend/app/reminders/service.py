@@ -78,10 +78,17 @@ def list_active_reminders(db: Session) -> list[ReminderRead]:
 
 def list_reminders(db: Session, completed: bool) -> list[ReminderRead]:
     if not completed:
-        # Undated ones first, then by due date; the dashboard keeps its by-status order.
+        # By due date, then due km, a missing value first in each; the dashboard keeps
+        # its by-status order.
         return sorted(
             list_active_reminders(db),
-            key=lambda r: (r.due_date is not None, r.due_date or date.min, r.id),
+            key=lambda r: (
+                r.due_date is not None,
+                r.due_date or date.min,
+                r.due_mileage_km is not None,
+                r.due_mileage_km or 0,
+                r.id,
+            ),
         )
     current_mileage_km = get_or_create_profile(db).current_mileage_km
     today = date.today()

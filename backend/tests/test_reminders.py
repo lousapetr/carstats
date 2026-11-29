@@ -167,13 +167,22 @@ def test_completing_recurring_reminder_restarts_interval_from_today(client, due_
         assert completed["status"] == "ok"
 
 
-def test_active_reminders_list_undated_first_then_by_due_date(client):
-    today = date.today()
-    for title, due in (("B", today + timedelta(days=40)), ("A", today + timedelta(days=5))):
-        client.post("/api/reminders", json={"title": title, "due_date": str(due)})
-    client.post("/api/reminders", json={"title": "Undated", "due_mileage_km": 99999})
+def test_active_reminders_list_orders_by_due_date_then_km_missing_first(client):
+    soon = str(date.today() + timedelta(days=5))
+    later = str(date.today() + timedelta(days=40))
+    for body in (
+        {"title": "Later", "due_date": later},
+        {"title": "Soon 9000", "due_date": soon, "due_mileage_km": 9000},
+        {"title": "Soon 8000", "due_date": soon, "due_mileage_km": 8000},
+        {"title": "Undated 99999", "due_mileage_km": 99999},
+        {"title": "Undated 50000", "due_mileage_km": 50000},
+        {"title": "Nothing"},
+    ):
+        client.post("/api/reminders", json=body)
     titles = [r["title"] for r in client.get("/api/reminders").json()]
-    assert titles == ["Undated", "A", "B"]
+    assert titles == [
+        "Nothing", "Undated 50000", "Undated 99999", "Soon 8000", "Soon 9000", "Later"
+    ]
 
 
 def test_duplicate_active_reminder_is_rejected(client):

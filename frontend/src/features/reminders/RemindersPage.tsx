@@ -1,31 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { remindersApi } from '../../api/reminders'
-import { ActionMenu } from '../../components/ui/ActionMenu'
-import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { ErrorState } from '../../components/ui/ErrorState'
 import { LoadingState } from '../../components/ui/LoadingState'
 import { StatusBadge } from '../../components/ui/StatusBadge'
-import { confirmDialog } from '../../lib/confirmBus'
 import { formatDate } from '../../lib/dates'
 import { formatKm } from '../../lib/format'
 import { submitConfirmingDuplicate } from '../../lib/submitConfirmingDuplicate'
-import type { Reminder, ReminderInput } from '../../types'
-import { CompleteReminderDialog } from './CompleteReminderDialog'
+import type { ReminderInput } from '../../types'
 import { ReminderForm } from './ReminderForm'
-import { toFormValues } from './reminderFormValues'
 
 export function RemindersPage() {
   const queryClient = useQueryClient()
-  const [editingReminder, setEditingReminder] = useState<Reminder | null>(null)
-  const [completing, setCompleting] = useState<Reminder | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
   const view = searchParams.get('view') === 'done' ? 'done' : 'active'
 
   const selectView = (next: 'active' | 'done') => {
-    setEditingReminder(null)
     setSearchParams(next === 'done' ? { view: 'done' } : {}, { replace: true })
   }
 
@@ -34,45 +25,14 @@ export function RemindersPage() {
     queryFn: () => remindersApi.list(view === 'done'),
   })
 
-  const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: ['reminders'] })
-    queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-  }
-
   const createMutation = useMutation({
     mutationFn: ({ data, force }: { data: ReminderInput; force: boolean }) =>
       remindersApi.create(data, force),
-    onSuccess: invalidate,
-    meta: { successMessage: 'Připomínka uložena.', confirmsDuplicate: true },
-  })
-
-  const updateMutation = useMutation({
-    mutationFn: ({
-      id,
-      data,
-      force,
-    }: {
-      id: number
-      data: ReminderInput
-      force: boolean
-    }) =>
-      remindersApi.update(id, data, force),
     onSuccess: () => {
-      invalidate()
-      setEditingReminder(null)
+      queryClient.invalidateQueries({ queryKey: ['reminders'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
     },
-    meta: { successMessage: 'Změny uloženy.', confirmsDuplicate: true },
-  })
-
-  const reopenMutation = useMutation({
-    mutationFn: ({ id, force }: { id: number; force: boolean }) => remindersApi.reopen(id, force),
-    onSuccess: invalidate,
-    meta: { successMessage: 'Připomínka obnovena.', confirmsDuplicate: true },
-  })
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: number) => remindersApi.remove(id),
-    onSuccess: invalidate,
+    meta: { successMessage: 'Připomínka uložena.', confirmsDuplicate: true },
   })
 
   return (
@@ -101,18 +61,10 @@ export function RemindersPage() {
       {view === 'active' && (
       <Card>
         <ReminderForm
-          key={editingReminder?.id ?? 'new'}
-          defaultValues={editingReminder ? toFormValues(editingReminder) : undefined}
-          submitLabel={editingReminder ? 'Uložit změny' : undefined}
-          onCancel={editingReminder ? () => setEditingReminder(null) : undefined}
           onSubmit={(values) =>
-            submitConfirmingDuplicate((force) =>
-              editingReminder
-                ? updateMutation.mutateAsync({ id: editingReminder.id, data: values, force })
-                : createMutation.mutateAsync({ data: values, force }),
-            )
+            submitConfirmingDuplicate((force) => createMutation.mutateAsync({ data: values, force }))
           }
-          isSubmitting={createMutation.isPending || updateMutation.isPending}
+          isSubmitting={createMutation.isPending}
         />
       </Card>
       )}
@@ -124,7 +76,7 @@ export function RemindersPage() {
 
       <div className="flex flex-col gap-2">
         {reminders?.map((reminder) => (
-          <Card key={reminder.id} className="flex items-center justify-between gap-3">
+          <Card key={reminder.id}>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <Link
@@ -144,51 +96,12 @@ export function RemindersPage() {
                   `Při ${formatKm(reminder.due_mileage_km)}`}
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-1">
-            {view === 'active' && (
-              <Button
-                type="button"
-                variant="secondary"
-                className="px-2.5 py-1 text-xs"
-                onClick={() => setCompleting(reminder)}
-              >
-                Hotovo
-              </Button>
-            )}
-            <ActionMenu
-              actions={[
-                ...(view === 'active'
-                  ? [{ label: 'Upravit', onClick: () => setEditingReminder(reminder) }]
-                  : [
-                      {
-                        label: 'Obnovit',
-                        onClick: () =>
-                          void submitConfirmingDuplicate((force) =>
-                            reopenMutation.mutateAsync({ id: reminder.id, force }),
-                          ).catch(() => undefined),
-                      },
-                    ]),
-                {
-                  label: 'Smazat',
-                  danger: true,
-                  onClick: async () => {
-                    if (await confirmDialog('Opravdu smazat tuto připomínku?')) {
-                      deleteMutation.mutate(reminder.id)
-                    }
-                  },
-                },
-              ]}
-            />
-            </div>
           </Card>
         ))}
         {reminders?.length === 0 && (
           <p className="text-sm text-gray-500 dark:text-gray-400">{view === 'active' ? 'Žádné aktivní připomínky.' : 'Zatím nic nesplněno.'}</p>
         )}
       </div>
-      {completing && (
-        <CompleteReminderDialog reminder={completing} onClose={() => setCompleting(null)} />
-      )}
     </div>
   )
 }
