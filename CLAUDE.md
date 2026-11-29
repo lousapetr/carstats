@@ -11,7 +11,9 @@ The repo root carries untracked dotfiles that are not part of CarStats (`.bashrc
 environment leftovers — never stage them; stage only the files you actually changed, and
 don't bother reporting them as pending work.
 
-Commit directly to main branch.
+Commit small, low-risk changes directly to main. Use a branch + PR when the change should pass CI
+before it lands: migrations, dependency or runtime bumps, infra/CI/deploy changes, bigger features,
+or when asked. CI runs after a direct push too, but a red main blocks `deploy.sh` until fixed.
 
 ## Project overview
 
