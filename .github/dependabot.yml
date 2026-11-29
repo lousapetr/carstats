@@ -13,6 +13,10 @@ updates:
     directory: /frontend
     schedule:
       interval: weekly
+    # @types/node follows the Node major in frontend/.nvmrc.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       frontend:
         patterns: ["*"]
@@ -30,6 +34,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # A Node major also needs frontend/.nvmrc (CI) bumped, so it's done by hand.
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
     groups:
       docker:
         patterns: ["*"]
