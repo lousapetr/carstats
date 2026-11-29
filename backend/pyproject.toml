@@ -22,6 +22,10 @@ dev = [
     "ruff>=0.8",
 ]
 
+[tool.uv]
+# Floor only; the exact uv version is the Dockerfile's uv stage, which CI follows.
+required-version = ">=0.13"
+
 [tool.ruff]
 line-length = 100
 target-version = "py314"

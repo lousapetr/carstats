@@ -323,5 +323,8 @@ Dependabot (`.github/dependabot.yml`) opens weekly grouped updates. SQLite DB an
 uploaded attachments live in the `carstats_data` Docker volume, surviving redeploys. The
 image sets `TZ=Europe/Prague` (with `tzdata` installed), so `date.today()` — which drives
 reminder due dates and the dashboard's relative periods — turns over at Czech midnight;
-stored timestamps are all explicit `datetime.now(UTC)` and unaffected. Full
+stored timestamps are all explicit `datetime.now(UTC)` and unaffected. Tool versions have one
+source each: Python `backend/.python-version`, Node `frontend/.nvmrc`, uv the Dockerfile's `uv`
+stage (CI installs the same version; `required-version` in `backend/pyproject.toml` is only a
+floor). Full
 one-time setup steps (Google OAuth client, Cloudflare Tunnel, secrets) are in `README.md`.
