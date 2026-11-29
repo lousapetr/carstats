@@ -6,7 +6,8 @@ import {
   mutationErrorMessage,
   shouldRetryQuery,
 } from './api/errors'
-import { AuthProvider, useAuth } from './auth/AuthContext'
+import { AuthProvider } from './auth/AuthContext'
+import { useAuth } from './auth/useAuth'
 import { LoginScreen } from './auth/LoginScreen'
 import { ConfirmDialogHost } from './components/ui/ConfirmDialogHost'
 import { ErrorState } from './components/ui/ErrorState'

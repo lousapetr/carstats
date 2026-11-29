@@ -1,20 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { createContext, useContext, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { authApi } from '../api/auth'
 import { ApiError } from '../api/client'
-
-interface AuthContextValue {
-  email: string | null
-  isPending: boolean
-  // /auth/me failed for a reason other than 401 (a 5xx, the network) — shown
-  // as an error rather than the login screen, since the session may be fine.
-  isError: boolean
-  retry: () => void
-  login: () => void
-  logout: () => Promise<void>
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null)
+import { AuthContext } from './useAuth'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
@@ -57,10 +45,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   )
-}
-
-export function useAuth() {
-  const ctx = useContext(AuthContext)
-  if (!ctx) throw new Error('useAuth must be used within AuthProvider')
-  return ctx
 }

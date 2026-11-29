@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useAuth } from './AuthContext'
+import { useAuth } from './useAuth'
 
 const LOGIN_ERRORS: Record<string, string> = {
   oauth: 'Přihlášení se nepodařilo dokončit. Zkuste to prosím znovu.',
