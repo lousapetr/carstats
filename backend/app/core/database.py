@@ -28,7 +28,7 @@ engine = create_engine(settings.database_url, connect_args=connect_args)
 enable_sqlite_foreign_keys(engine)
 
 
-def get_db() -> Generator[Session, None, None]:
+def get_db() -> Generator[Session]:
     with Session(engine) as session:
         yield session
 

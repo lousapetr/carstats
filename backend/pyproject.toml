@@ -2,7 +2,7 @@
 name = "carstats-backend"
 version = "0.1.0"
 description = "Personal car logging app backend"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 dependencies = [
     "fastapi[standard]>=0.115",
     "sqlmodel>=0.0.22",
@@ -24,7 +24,7 @@ dev = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py314"
 extend-exclude = ["alembic/versions"]
 
 [tool.ruff.lint]

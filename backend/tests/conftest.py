@@ -48,13 +48,13 @@ def _stub_cnb_fetch(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture()
-def client() -> Generator[TestClient, None, None]:
+def client() -> Generator[TestClient]:
     db_fd, db_path = tempfile.mkstemp(suffix=".db")
     engine = create_engine(f"sqlite:///{db_path}", connect_args={"check_same_thread": False})
     enable_sqlite_foreign_keys(engine)
     SQLModel.metadata.create_all(engine)
 
-    def override_get_db() -> Generator[Session, None, None]:
+    def override_get_db() -> Generator[Session]:
         with Session(engine) as session:
             yield session
 
@@ -72,14 +72,14 @@ def client() -> Generator[TestClient, None, None]:
 
 
 @pytest.fixture()
-def anon_client() -> Generator[TestClient, None, None]:
+def anon_client() -> Generator[TestClient]:
     """A client with no authenticated user, for testing the 401 path."""
     db_fd, db_path = tempfile.mkstemp(suffix=".db")
     engine = create_engine(f"sqlite:///{db_path}", connect_args={"check_same_thread": False})
     enable_sqlite_foreign_keys(engine)
     SQLModel.metadata.create_all(engine)
 
-    def override_get_db() -> Generator[Session, None, None]:
+    def override_get_db() -> Generator[Session]:
         with Session(engine) as session:
             yield session
 
