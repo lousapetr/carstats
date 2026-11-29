@@ -112,8 +112,10 @@ Cloudflare Tunnel for public HTTPS access without opening any ports.
 
 ### Subsequent deploys
 
-After pushing changes, on the VM: `./deploy.sh` — pulls the latest commit,
-rebuilds the image, and restarts the containers. If a release renames a
+After pushing changes and once CI is green, on the VM: `./deploy.sh` — checks
+that CI passed for the latest pushed commit (it refuses while CI is still
+running or failed; `./deploy.sh --force` skips the check, e.g. during a GitHub
+outage), fast-forwards to it, rebuilds the image, and restarts the containers. If a release renames a
 setting, update `.env` first: unknown `CARSTATS_*` variables are rejected, so a
 leftover key stops the app from starting. The SQLite database and uploaded
 files live in the `carstats_data` Docker volume and survive redeploys.

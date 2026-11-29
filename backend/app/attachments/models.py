@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from typing import ClassVar
 
 from sqlalchemy import CheckConstraint
 from sqlmodel import Field, SQLModel
@@ -24,10 +25,10 @@ class Attachment(AttachmentBase, table=True):
     path: str
     uploaded_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
-    __table_args__ = (
+    __table_args__: ClassVar[tuple[CheckConstraint, ...]] = (
         CheckConstraint(
             "(service_entry_id IS NOT NULL) + (reminder_id IS NOT NULL)"
-            " + (reminder_completion_id IS NOT NULL) = 1",
+            + " + (reminder_completion_id IS NOT NULL) = 1",
             name="ck_attachment_one_owner",
         ),
     )

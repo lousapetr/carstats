@@ -2,7 +2,6 @@ from fastapi import APIRouter, HTTPException, status
 from sqlmodel import Session
 
 from app.core.database import DbSession
-from app.core.duplicates import DuplicateEntryError
 from app.core.security import CurrentUser
 from app.reminders import service
 from app.reminders.models import (
@@ -32,10 +31,7 @@ def list_reminders(
 def create_reminder(
     data: ReminderCreate, user: CurrentUser, db: DbSession, force: bool = False
 ) -> ReminderRead:
-    try:
-        return service.create_reminder(db, data, allow_duplicate=force)
-    except DuplicateEntryError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return service.create_reminder(db, data, allow_duplicate=force)
 
 
 def _get_or_404(db: Session, reminder_id: int) -> Reminder:
@@ -50,10 +46,7 @@ def update_reminder(
     reminder_id: int, data: ReminderCreate, user: CurrentUser, db: DbSession, force: bool = False
 ) -> ReminderRead:
     reminder = _get_or_404(db, reminder_id)
-    try:
-        return service.update_reminder(db, reminder, data, allow_duplicate=force)
-    except DuplicateEntryError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return service.update_reminder(db, reminder, data, allow_duplicate=force)
 
 
 @router.get("/{reminder_id}", response_model=ReminderDetail)
@@ -69,10 +62,7 @@ def complete_reminder(
     data: ReminderCompletionCreate | None = None,
 ) -> ReminderCompleteResult:
     reminder = _get_or_404(db, reminder_id)
-    try:
-        return service.complete_reminder(db, reminder, data)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return service.complete_reminder(db, reminder, data)
 
 
 @router.post("/{reminder_id}/reopen", response_model=ReminderRead)
@@ -80,12 +70,7 @@ def reopen_reminder(
     reminder_id: int, user: CurrentUser, db: DbSession, force: bool = False
 ) -> ReminderRead:
     reminder = _get_or_404(db, reminder_id)
-    try:
-        return service.reopen_reminder(db, reminder, allow_duplicate=force)
-    except DuplicateEntryError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return service.reopen_reminder(db, reminder, allow_duplicate=force)
 
 
 @router.delete("/{reminder_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -109,10 +94,7 @@ def update_completion(
     completion_id: int, data: ReminderCompletionUpdate, user: CurrentUser, db: DbSession
 ) -> ReminderCompletionRead:
     completion = _get_completion_or_404(db, completion_id)
-    try:
-        return service.update_completion(db, completion, data)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return service.update_completion(db, completion, data)
 
 
 @completions_router.put("/{completion_id}/service-entry", response_model=ReminderCompletionRead)
@@ -120,10 +102,7 @@ def link_completion(
     completion_id: int, data: ReminderCompletionLink, user: CurrentUser, db: DbSession
 ) -> ReminderCompletionRead:
     completion = _get_completion_or_404(db, completion_id)
-    try:
-        return service.link_completion(db, completion, data.service_entry_id)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return service.link_completion(db, completion, data.service_entry_id)
 
 
 @completions_router.delete("/{completion_id}", status_code=status.HTTP_204_NO_CONTENT)

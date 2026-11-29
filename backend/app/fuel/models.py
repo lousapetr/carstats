@@ -1,19 +1,17 @@
 from datetime import UTC, datetime
 from datetime import date as date_type
-from typing import Self
+from typing import ClassVar, Self
 
 from pydantic import model_validator
-from sqlmodel import Field, SQLModel
+from sqlmodel import Field, Index, SQLModel
 
 from app.core.drafts import draft_empty_error, has_content, missing_fields_error
 from app.currency.models import Currency
 
 
 class FuelEntryBase(SQLModel):
-    # `date_type` because pydantic cannot resolve an annotation shadowed
-    # by the field's own name once the field carries a Field(...).
     # A draft may leave date, mileage, liters and price empty; a complete entry never does.
-    date: date_type | None = Field(default=None, index=True)
+    date: date_type | None = None
     mileage_km: float | None = None
     liters: float | None = None
     price_per_liter: float | None = None
@@ -24,6 +22,11 @@ class FuelEntryBase(SQLModel):
 
 
 class FuelEntry(FuelEntryBase, table=True):
+    # Serves the non-draft mileage ordering, max() and duplicate lookup; id rides along as rowid.
+    __table_args__: ClassVar[tuple[Index, ...]] = (
+        Index("ix_fuelentry_is_draft_mileage_km", "is_draft", "mileage_km"),
+    )
+
     id: int | None = Field(default=None, primary_key=True)
     exchange_rate: float = 1.0  # rate_to_czk snapshot at entry time
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

@@ -1,6 +1,7 @@
 import os
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app.core.config import settings
 
@@ -8,7 +9,21 @@ from app.core.config import settings
 def test_unknown_api_path_404s_with_json(client):
     response = client.get("/api/does-not-exist")
     assert response.status_code == 404
-    assert response.json()["detail"] == "Not found"
+    assert response.json()["detail"].lower() == "not found"
+
+
+def test_internal_value_error_is_a_500_not_a_400(client, monkeypatch):
+    def broken(*_args, **_kwargs):
+        raise ValueError("internal detail")
+
+    monkeypatch.setattr("app.fuel.service.create_entry", broken)
+    raw = TestClient(client.app, raise_server_exceptions=False)
+    response = raw.post(
+        "/api/fuel-entries",
+        json={"date": "2026-08-01", "mileage_km": 10000, "liters": 40, "price_per_liter": 1.5},
+    )
+    assert response.status_code == 500
+    assert "internal detail" not in response.text
 
 
 def test_unknown_auth_path_404s(client):

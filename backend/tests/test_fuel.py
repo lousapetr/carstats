@@ -110,6 +110,9 @@ def test_create_fuel_entry_with_lower_mileage_than_history_is_rejected(client):
         json={"date": "2026-08-10", "mileage_km": 10200, "liters": 30, "price_per_liter": 1.5},
     )
     assert response.status_code == 400
+    assert response.json() == {
+        "detail": "Stav tachometru (10200 km) je nižší než předchozí záznam (10500 km)"
+    }
 
 
 def test_create_fuel_entry_backfilling_earlier_date_is_allowed(client):

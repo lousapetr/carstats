@@ -1,10 +1,10 @@
 from datetime import UTC, datetime
 from datetime import date as date_type
 from enum import StrEnum
-from typing import Self
+from typing import ClassVar, Self
 
 from pydantic import model_validator
-from sqlmodel import Field, SQLModel
+from sqlmodel import Field, Index, SQLModel
 
 from app.attachments.models import AttachmentRead
 from app.core.drafts import draft_empty_error, has_content, missing_fields_error
@@ -25,10 +25,8 @@ class ServiceType(StrEnum):
 
 
 class ServiceEntryBase(SQLModel):
-    # `date_type` because pydantic cannot resolve an annotation shadowed
-    # by the field's own name once the field carries a Field(...).
     # A draft may leave date and mileage empty; a complete entry never does. Cost is optional.
-    date: date_type | None = Field(default=None, index=True)
+    date: date_type | None = None
     mileage_km: float | None = None
     type: ServiceType
     description: str | None = None
@@ -39,6 +37,11 @@ class ServiceEntryBase(SQLModel):
 
 
 class ServiceEntry(ServiceEntryBase, table=True):
+    # Serves the non-draft mileage ordering, max() and duplicate lookup; id rides along as rowid.
+    __table_args__: ClassVar[tuple[Index, ...]] = (
+        Index("ix_serviceentry_is_draft_mileage_km", "is_draft", "mileage_km"),
+    )
+
     id: int | None = Field(default=None, primary_key=True)
     exchange_rate: float = 1.0  # rate_to_czk snapshot at entry time
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

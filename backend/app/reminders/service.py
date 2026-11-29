@@ -7,6 +7,7 @@ from app.attachments import storage
 from app.attachments.models import Attachment, AttachmentRead
 from app.car.service import get_or_create_profile
 from app.core.duplicates import DuplicateEntryError, normalize_text
+from app.core.errors import UserInputError
 from app.maintenance.models import ServiceEntry
 from app.reminders.models import (
     LinkedServiceEntry,
@@ -253,7 +254,7 @@ def update_reminder(
 
 def _check_completion_date(completion_date: date) -> None:
     if completion_date > date.today():
-        raise ValueError("Datum splnění nemůže být v budoucnosti.")
+        raise UserInputError("Datum splnění nemůže být v budoucnosti.")
 
 
 def complete_reminder(
@@ -267,7 +268,7 @@ def complete_reminder(
     """
     assert reminder.id is not None
     if reminder.completed_at is not None:
-        raise ValueError("Připomínka už je hotová.")
+        raise UserInputError("Připomínka už je hotová.")
     data = data or ReminderCompletionCreate()
     completion_date = data.date or date.today()
     _check_completion_date(completion_date)
@@ -306,7 +307,7 @@ def reopen_reminder(
     db: Session, reminder: Reminder, *, allow_duplicate: bool = False
 ) -> ReminderRead:
     if reminder.completed_at is None:
-        raise ValueError("Připomínka není hotová.")
+        raise UserInputError("Připomínka není hotová.")
     if not allow_duplicate:
         _ensure_not_duplicate(
             db, reminder.title, reminder.due_date, reminder.due_mileage_km, exclude_id=reminder.id
@@ -336,7 +337,7 @@ def link_completion(
     db: Session, completion: ReminderCompletion, service_entry_id: int | None
 ) -> ReminderCompletionRead:
     if service_entry_id is not None and db.get(ServiceEntry, service_entry_id) is None:
-        raise ValueError("Servisní záznam neexistuje.")
+        raise UserInputError("Servisní záznam neexistuje.")
     completion.service_entry_id = service_entry_id
     db.add(completion)
     db.commit()

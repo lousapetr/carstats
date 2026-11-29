@@ -3,6 +3,7 @@ from datetime import date as date_type
 from sqlmodel import Session, col, func, select
 
 from app.car.models import CarProfile
+from app.core.errors import UserInputError
 
 
 def get_or_create_profile(db: Session) -> CarProfile:
@@ -71,11 +72,11 @@ def validate_mileage_consistency(
     after = [m for d, m in points if d > entry_date]
 
     if before and mileage_km < max(before):
-        raise ValueError(
+        raise UserInputError(
             f"Stav tachometru ({mileage_km:g} km) je nižší než předchozí záznam "
             + f"({max(before):g} km)"
         )
     if after and mileage_km > min(after):
-        raise ValueError(
+        raise UserInputError(
             f"Stav tachometru ({mileage_km:g} km) je vyšší než pozdější záznam ({min(after):g} km)"
         )
