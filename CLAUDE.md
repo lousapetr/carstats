@@ -74,7 +74,8 @@ temp database and drives headless system Firefox through `puppeteer-core` (WebDr
 one-off `CARSTATS_SESSION_SECRET`, so `.env` and real data are never touched. Tests seed
 through the API (`api()` in `e2e/lib.mjs`), assert with `check()`, run at phone width, and
 save screenshots to the temp directory the script prints. The ČNB rate fetch failing in a
-network-restricted sandbox is expected. In Claude Code's sandbox `~/.npm` is read-only, so
+network-restricted sandbox is expected. CI's `e2e` job runs the same script on the runner's
+preinstalled Firefox and uploads screenshots/logs on failure. In Claude Code's sandbox `~/.npm` is read-only, so
 run it as `npm_config_cache=$TMPDIR/npm ./e2e/run.sh`.
 
 ## Architecture
@@ -314,8 +315,9 @@ SQLite FK enforcement is per-engine, via `enable_sqlite_foreign_keys()` in
 Single Docker image (multi-stage: Node build → Python runtime) serving both the API and
 the built frontend from one process, deployed via `docker-compose.yml` (app + `cloudflared`)
 to an Oracle Cloud "Always Free" VM, tunneled through Cloudflare for HTTPS with no open
-ports. CI (`.github/workflows/ci.yml`) runs the backend lint/type-check/tests and the frontend
-lint/build on every push and PR. `deploy.sh` on the VM fetches the upstream branch, asks the
+ports. CI (`.github/workflows/ci.yml`) runs on every push and PR: `backend` (lint/type-check/tests),
+`frontend` (lint/build), `e2e` (`./e2e/run.sh`) and `docker` (builds the production image, not
+pushed, so a Dockerfile base image drifting from `.python-version`/`.nvmrc` fails there). `deploy.sh` on the VM fetches the upstream branch, asks the
 public GitHub API (unauthenticated) for that commit's check runs and refuses unless all have
 completed without failure — still running or not started counts as a refusal — then
 fast-forwards to it and rebuilds/restarts via `docker compose`; `--force` skips the CI check. The backend job has no frontend build, so the SPA-serving tests in `test_main.py` skip or run weakened there.
@@ -323,5 +325,9 @@ Dependabot (`.github/dependabot.yml`) opens weekly grouped updates. SQLite DB an
 uploaded attachments live in the `carstats_data` Docker volume, surviving redeploys. The
 image sets `TZ=Europe/Prague` (with `tzdata` installed), so `date.today()` — which drives
 reminder due dates and the dashboard's relative periods — turns over at Czech midnight;
-stored timestamps are all explicit `datetime.now(UTC)` and unaffected. Full
+stored timestamps are all explicit `datetime.now(UTC)` and unaffected. Tool versions have one
+source each: Python `backend/.python-version`, Node `frontend/.nvmrc`, uv the Dockerfile's `uv`
+stage (CI installs the same version; `required-version` in `backend/pyproject.toml` is only a
+floor). The frontend's `preinstall` script makes `npm ci`/`npm install` refuse a Node major other
+than `.nvmrc`'s. Full
 one-time setup steps (Google OAuth client, Cloudflare Tunnel, secrets) are in `README.md`.

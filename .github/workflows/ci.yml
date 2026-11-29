@@ -12,8 +12,16 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v7
+      - name: Read uv version from the Dockerfile
+        id: uv-version
+        working-directory: .
+        run: |
+          ver=$(sed -n 's/^FROM ghcr\.io\/astral-sh\/uv:\([^ ]*\) AS uv$/\1/p' Dockerfile)
+          test -n "$ver" || { echo "::error::no 'FROM ghcr.io/astral-sh/uv:<ver> AS uv' in Dockerfile"; exit 1; }
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
       - uses: astral-sh/setup-uv@v10.4.0  # upstream publishes no floating major tag
         with:
+          version: ${{ steps.uv-version.outputs.version }}
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - run: uv sync --locked  # Python version from backend/.python-version
@@ -36,3 +44,50 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest  # Firefox is preinstalled on the runner image
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read uv version from the Dockerfile
+        id: uv-version
+        run: |
+          ver=$(sed -n 's/^FROM ghcr\.io\/astral-sh\/uv:\([^ ]*\) AS uv$/\1/p' Dockerfile)
+          test -n "$ver" || { echo "::error::no 'FROM ghcr.io/astral-sh/uv:<ver> AS uv' in Dockerfile"; exit 1; }
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+      - uses: astral-sh/setup-uv@v10.4.0  # upstream publishes no floating major tag
+        with:
+          version: ${{ steps.uv-version.outputs.version }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            e2e/package-lock.json
+      - run: uv sync --locked
+        working-directory: backend
+      - run: npm ci
+        working-directory: frontend
+      - run: npm ci
+        working-directory: e2e
+      - run: mkdir -p "$TMPDIR" && ./e2e/run.sh
+        env:
+          TMPDIR: ${{ runner.temp }}/e2e  # run.sh's mktemp dirs, uploaded on failure
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-output
+          path: |
+            ${{ runner.temp }}/e2e/**/*.png
+            ${{ runner.temp }}/e2e/**/*.log
+          if-no-files-found: ignore
+
+  # Builds the production image (not pushed): catches Dockerfile vs .python-version/.nvmrc/uv drift.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build .

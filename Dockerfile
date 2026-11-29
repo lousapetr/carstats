@@ -1,14 +1,17 @@
+# Single source of the uv version; CI installs the same one.
+FROM ghcr.io/astral-sh/uv:0.13.0 AS uv
+
 # ---- frontend build ----
 FROM node:24-slim AS frontend-build
 WORKDIR /app/frontend
-COPY frontend/package.json frontend/package-lock.json ./
+COPY frontend/package.json frontend/package-lock.json frontend/.nvmrc ./
 RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
 # ---- backend runtime ----
 FROM python:3.14-slim AS backend
-COPY --from=ghcr.io/astral-sh/uv:0.12.2 /uv /uvx /usr/local/bin/
+COPY --from=uv /uv /uvx /usr/local/bin/
 
 # date.today() drives "Letos", "12 m" and reminder due dates; in UTC it lags
 # Czech midnight by an hour or two. Without tzdata, TZ is silently ignored.
