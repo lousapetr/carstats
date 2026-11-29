@@ -30,6 +30,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # A Node major also needs frontend/.nvmrc (CI) bumped, so it's done by hand.
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
     groups:
       docker:
         patterns: ["*"]
