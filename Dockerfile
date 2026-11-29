@@ -1,5 +1,5 @@
 # Single source of the uv version; CI installs the same one.
-FROM ghcr.io/astral-sh/uv:0.13.0 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.10 AS uv
 
 # ---- frontend build ----
 FROM node:24-slim AS frontend-build
