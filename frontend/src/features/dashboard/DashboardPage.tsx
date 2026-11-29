@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { dashboardApi } from '../../api/dashboard'
 import { Card } from '../../components/ui/Card'
 import { ErrorState } from '../../components/ui/ErrorState'
@@ -100,7 +100,12 @@ export function DashboardPage() {
           </h2>
           {attention.map((r) => (
             <div key={r.id} className="flex items-center justify-between text-sm">
-              <span className="text-gray-700 dark:text-gray-300">{r.title}</span>
+              <Link
+                to={`/reminders/${r.id}`}
+                className="text-gray-700 hover:underline dark:text-gray-300"
+              >
+                {r.title}
+              </Link>
               <StatusBadge status={r.status} />
             </div>
           ))}

@@ -14,6 +14,7 @@ import { ToastHost } from './components/ui/ToastHost'
 import { DashboardPage } from './features/dashboard/DashboardPage'
 import { FuelLogPage } from './features/fuel/FuelLogPage'
 import { MaintenanceLogPage } from './features/maintenance/MaintenanceLogPage'
+import { ReminderDetailPage } from './features/reminders/ReminderDetailPage'
 import { RemindersPage } from './features/reminders/RemindersPage'
 import { SettingsPage } from './features/settings/SettingsPage'
 import { AppShell } from './layout/AppShell'
@@ -77,6 +78,7 @@ function AuthGate() {
           <Route path="/fuel" element={<FuelLogPage />} />
           <Route path="/maintenance" element={<MaintenanceLogPage />} />
           <Route path="/reminders" element={<RemindersPage />} />
+          <Route path="/reminders/:id" element={<ReminderDetailPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Routes>
       </AppShell>

@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 
+from sqlalchemy import CheckConstraint
 from sqlmodel import Field, SQLModel
 
 
@@ -10,9 +11,26 @@ class AttachmentBase(SQLModel):
 
 class Attachment(AttachmentBase, table=True):
     id: int | None = Field(default=None, primary_key=True)
-    service_entry_id: int = Field(foreign_key="serviceentry.id", index=True, ondelete="CASCADE")
+    # Exactly one owner is set (enforced by ck_attachment_one_owner).
+    service_entry_id: int | None = Field(
+        default=None, foreign_key="serviceentry.id", index=True, ondelete="CASCADE"
+    )
+    reminder_id: int | None = Field(
+        default=None, foreign_key="reminder.id", index=True, ondelete="CASCADE"
+    )
+    reminder_completion_id: int | None = Field(
+        default=None, foreign_key="remindercompletion.id", index=True, ondelete="CASCADE"
+    )
     path: str
     uploaded_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+    __table_args__ = (
+        CheckConstraint(
+            "(service_entry_id IS NOT NULL) + (reminder_id IS NOT NULL)"
+            " + (reminder_completion_id IS NOT NULL) = 1",
+            name="ck_attachment_one_owner",
+        ),
+    )
 
 
 class AttachmentRead(AttachmentBase):

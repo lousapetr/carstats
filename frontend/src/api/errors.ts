@@ -4,6 +4,10 @@ export function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401
 }
 
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404
+}
+
 export function isDuplicateConflict(error: unknown): error is ApiError {
   return error instanceof ApiError && error.status === 409
 }

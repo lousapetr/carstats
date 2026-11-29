@@ -1,7 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { maintenanceApi } from '../../api/maintenance'
+import { completionsApi } from '../../api/reminders'
 import { ActionMenu } from '../../components/ui/ActionMenu'
+import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { ErrorState } from '../../components/ui/ErrorState'
 import { LoadingState } from '../../components/ui/LoadingState'
@@ -12,7 +15,8 @@ import { SERVICE_TYPE_LABELS } from '../../lib/serviceTypes'
 import { submitConfirmingDuplicate } from '../../lib/submitConfirmingDuplicate'
 import { useEditParam } from '../../lib/useEditParam'
 import type { ServiceEntry, ServiceEntryInput } from '../../types'
-import { AttachmentUploader } from './AttachmentUploader'
+import { AttachmentUploader } from '../attachments/AttachmentUploader'
+import type { LinkCompletionState } from '../reminders/linkCompletion'
 import { MaintenanceForm } from './MaintenanceForm'
 
 function toFormValues(entry: ServiceEntry) {
@@ -27,12 +31,33 @@ function toFormValues(entry: ServiceEntry) {
   }
 }
 
+function linkPrefill(link: LinkCompletionState) {
+  return {
+    date: link.date,
+    mileage_km: link.mileage_km ?? '',
+    type: 'other' as const,
+    description: link.reminderTitle,
+    cost: '',
+    currency: 'CZK' as const,
+    notes: '',
+  }
+}
+
 const DASH = '–'
 
 export function MaintenanceLogPage() {
   const queryClient = useQueryClient()
   const [editingEntry, setEditingEntry] = useState<ServiceEntry | null>(null)
   const formRef = useRef<HTMLDivElement>(null)
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  // Set by the reminder completion flow; editing an entry takes precedence over it.
+  const stateLink =
+    (location.state as { linkCompletion?: LinkCompletionState } | null)?.linkCompletion ?? null
+  const link = editingEntry ? null : stateLink
+  const clearLink = () =>
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })
 
   const entriesQuery = useQuery({ queryKey: ['service-entries'], queryFn: maintenanceApi.list })
   const { data: entries, isPending, isError, refetch } = entriesQuery
@@ -46,6 +71,8 @@ export function MaintenanceLogPage() {
     queryClient.invalidateQueries({ queryKey: ['service-entries'] })
     queryClient.invalidateQueries({ queryKey: ['car'] })
     queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    // Reminder history shows a summary of its linked service entries.
+    queryClient.invalidateQueries({ queryKey: ['reminders'] })
   }
 
   const createMutation = useMutation({
@@ -81,6 +108,28 @@ export function MaintenanceLogPage() {
     },
   })
 
+  const linkMutation = useMutation({
+    mutationFn: ({ completionId, entryId }: { completionId: number; entryId: number }) =>
+      completionsApi.link(completionId, entryId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reminders'] }),
+  })
+
+  const submitCreate = async (data: ServiceEntryInput) => {
+    const entry = await submitConfirmingDuplicate((force) =>
+      createMutation.mutateAsync({ data, force }),
+    )
+    if (link) {
+      // The entry is saved by now; a failed link toasts and must not re-trigger the create.
+      try {
+        await linkMutation.mutateAsync({ completionId: link.completionId, entryId: entry.id })
+      } catch {
+        // reported by the global mutation error handler
+      }
+      clearLink()
+    }
+    return entry
+  }
+
   const deleteMutation = useMutation({
     mutationFn: (id: number) => maintenanceApi.remove(id),
     onSuccess: invalidate,
@@ -92,24 +141,36 @@ export function MaintenanceLogPage() {
 
       <div ref={formRef}>
         <Card>
+          {link && (
+            <div className="mb-3 flex items-center justify-between gap-2 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:bg-sky-900/30 dark:text-sky-200">
+              <span>Záznam bude propojen se splněním připomínky „{link.reminderTitle}“.</span>
+              <Button
+                type="button"
+                variant="secondary"
+                className="shrink-0 px-2.5 py-1 text-xs"
+                onClick={clearLink}
+              >
+                Nepropojovat
+              </Button>
+            </div>
+          )}
           <MaintenanceForm
-            key={editingEntry?.id ?? 'new'}
-            defaultValues={editingEntry ? toFormValues(editingEntry) : undefined}
+            key={editingEntry ? editingEntry.id : link ? `link-${link.completionId}` : 'new'}
+            defaultValues={
+              editingEntry ? toFormValues(editingEntry) : link ? linkPrefill(link) : undefined
+            }
             submitLabel={
               editingEntry ? (editingEntry.is_draft ? 'Dokončit' : 'Uložit změny') : undefined
             }
-            onCancel={editingEntry ? () => setEditingEntry(null) : undefined}
-            onSubmit={(values, { draft }) =>
-              submitConfirmingDuplicate((force) =>
-                editingEntry
-                  ? updateMutation.mutateAsync({
-                      id: editingEntry.id,
-                      data: { ...values, is_draft: draft },
-                      force,
-                    })
-                  : createMutation.mutateAsync({ data: { ...values, is_draft: draft }, force }),
-              )
-            }
+            onCancel={editingEntry ? () => setEditingEntry(null) : link ? clearLink : undefined}
+            onSubmit={(values, { draft }) => {
+              const data = { ...values, is_draft: draft }
+              return editingEntry
+                ? submitConfirmingDuplicate((force) =>
+                    updateMutation.mutateAsync({ id: editingEntry.id, data, force }),
+                  )
+                : submitCreate(data)
+            }}
             isSubmitting={createMutation.isPending || updateMutation.isPending}
           />
         </Card>
@@ -161,7 +222,11 @@ export function MaintenanceLogPage() {
                 ]}
               />
             </div>
-            <AttachmentUploader entryId={entry.id} attachments={entry.attachments} />
+            <AttachmentUploader
+              attachments={entry.attachments}
+              upload={(file) => maintenanceApi.uploadAttachment(entry.id, file)}
+              invalidateKey={['service-entries']}
+            />
           </Card>
         ))}
         {entries?.length === 0 && (

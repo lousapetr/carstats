@@ -16,3 +16,11 @@ export function todayIso(): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
+
+/** Whole days from today (local time) to a `yyyy-mm-dd` date; negative when it is in the past. */
+export function daysFromToday(isoDate: string): number {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  const now = new Date()
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+  return Math.round((Date.UTC(year, month - 1, day) - today) / 86_400_000)
+}

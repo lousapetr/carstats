@@ -121,6 +121,29 @@ a Czech `detail`; `?force=true` on POST/PUT (`allow_duplicate` in the service) b
 a distinct status to offer "save anyway". The check runs *before* `validate_mileage_consistency`, so a
 repeat gets the clearer message.
 
+### Reminders: completion history
+
+Every `POST /reminders/{id}/complete` records a `ReminderCompletion` (date, optional km, note) and
+applies the roll-forward in one commit; the next due date / km is always *today* / the car's current
+mileage plus the interval — never the old due values, and never the completion's own date or km,
+which are history only. Creating a recurring reminder without the matching due field seeds it the
+same way. The `/reminders` list orders by due date, then due km, a missing value first in each; the
+dashboard keeps its by-status order. A completed non-recurring reminder can be reopened (`/reopen`, duplicate-guarded like a create, `?force=true`
+bypasses). Completions are editable and deletable without touching the schedule. Completion mileage
+is not validated and never feeds `recalculate_current_mileage`.
+
+`Attachment` has three nullable owner FKs (`service_entry_id`, `reminder_id`,
+`reminder_completion_id`, all `ON DELETE CASCADE`) and a check constraint `ck_attachment_one_owner`
+requiring exactly one. Files live in `uploads/<service_entry_id>/` (service entries, unchanged),
+`uploads/reminders/<id>/` and `uploads/completions/<id>/` (`attachments/storage.py` helpers). As with
+service entries, files are removed only after the DB commit that deletes their rows.
+
+A completion may link to a `ServiceEntry` (`service_entry_id`, `ON DELETE SET NULL`, so deleting the
+entry just unlinks it). The link is made from the frontend: the completion dialog's "Vytvořit servisní
+záznam" (or the history item's action) navigates to `/maintenance` with router state
+`linkCompletion`, the page pre-fills its create form, and once the entry is saved (draft or complete)
+it calls `PUT /reminder-completions/{id}/service-entry`.
+
 ### Currency: snapshot-at-entry-time, not live conversion
 
 `CurrencyRate` holds one `rate_to_czk` per non-CZK currency (CZK is always 1.0, not

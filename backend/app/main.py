@@ -18,6 +18,7 @@ from app.dashboard.router import router as dashboard_router
 from app.export.router import router as export_router
 from app.fuel.router import router as fuel_router
 from app.maintenance.router import router as maintenance_router
+from app.reminders.router import completions_router as reminder_completions_router
 from app.reminders.router import router as reminders_router
 
 # 30 days, deliberately long so the phone-installed PWA doesn't ask for a
@@ -55,6 +56,7 @@ app.include_router(fuel_router, prefix="/api")
 app.include_router(maintenance_router, prefix="/api")
 app.include_router(attachments_router, prefix="/api")
 app.include_router(reminders_router, prefix="/api")
+app.include_router(reminder_completions_router, prefix="/api")
 app.include_router(dashboard_router, prefix="/api")
 app.include_router(export_router, prefix="/api")
 
