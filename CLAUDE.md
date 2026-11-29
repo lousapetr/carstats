@@ -306,9 +306,11 @@ SQLite FK enforcement is per-engine, via `enable_sqlite_foreign_keys()` in
 Single Docker image (multi-stage: Node build → Python runtime) serving both the API and
 the built frontend from one process, deployed via `docker-compose.yml` (app + `cloudflared`)
 to an Oracle Cloud "Always Free" VM, tunneled through Cloudflare for HTTPS with no open
-ports. `deploy.sh` on the VM does `git pull && docker compose up -d --build`. CI (`.github/workflows/ci.yml`) runs the backend lint/type-check/tests and the frontend
-lint/build on every push and PR, but it does not gate `deploy.sh` — check it's green before
-deploying. The backend job has no frontend build, so the SPA-serving tests in `test_main.py` skip or run weakened there.
+ports. CI (`.github/workflows/ci.yml`) runs the backend lint/type-check/tests and the frontend
+lint/build on every push and PR. `deploy.sh` on the VM fetches the upstream branch, asks the
+public GitHub API (unauthenticated) for that commit's check runs and refuses unless all have
+completed without failure — still running or not started counts as a refusal — then
+fast-forwards to it and rebuilds/restarts via `docker compose`; `--force` skips the CI check. The backend job has no frontend build, so the SPA-serving tests in `test_main.py` skip or run weakened there.
 Dependabot (`.github/dependabot.yml`) opens weekly grouped updates. SQLite DB and
 uploaded attachments live in the `carstats_data` Docker volume, surviving redeploys. The
 image sets `TZ=Europe/Prague` (with `tzdata` installed), so `date.today()` — which drives
