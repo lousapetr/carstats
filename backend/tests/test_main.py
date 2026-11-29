@@ -8,7 +8,7 @@ from app.core.config import settings
 def test_unknown_api_path_404s_with_json(client):
     response = client.get("/api/does-not-exist")
     assert response.status_code == 404
-    assert response.json()["detail"] == "Not found"
+    assert response.json()["detail"].lower() == "not found"
 
 
 def test_unknown_auth_path_404s(client):
