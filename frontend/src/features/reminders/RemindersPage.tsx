@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { remindersApi } from '../../api/reminders'
 import { Card } from '../../components/ui/Card'
@@ -8,11 +9,13 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import { formatDate } from '../../lib/dates'
 import { formatKm } from '../../lib/format'
 import { submitConfirmingDuplicate } from '../../lib/submitConfirmingDuplicate'
-import type { ReminderInput } from '../../types'
+import type { Reminder, ReminderInput } from '../../types'
+import { CompleteReminderDialog } from './CompleteReminderDialog'
 import { ReminderForm } from './ReminderForm'
 
 export function RemindersPage() {
   const queryClient = useQueryClient()
+  const [completing, setCompleting] = useState<Reminder | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
   const view = searchParams.get('view') === 'done' ? 'done' : 'active'
 
@@ -76,7 +79,7 @@ export function RemindersPage() {
 
       <div className="flex flex-col gap-2">
         {reminders?.map((reminder) => (
-          <Card key={reminder.id}>
+          <Card key={reminder.id} className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <Link
@@ -96,12 +99,28 @@ export function RemindersPage() {
                   `Při ${formatKm(reminder.due_mileage_km)}`}
               </div>
             </div>
+            {view === 'active' && (
+              <button
+                type="button"
+                aria-label="Hotovo"
+                title="Hotovo"
+                onClick={() => setCompleting(reminder)}
+                className="shrink-0 rounded-lg p-2 text-gray-500 hover:bg-green-50 hover:text-green-700 dark:text-gray-400 dark:hover:bg-green-900/30 dark:hover:text-green-300"
+              >
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5" aria-hidden="true">
+                  <path d="M4 10.5l4 4 8-9" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            )}
           </Card>
         ))}
         {reminders?.length === 0 && (
           <p className="text-sm text-gray-500 dark:text-gray-400">{view === 'active' ? 'Žádné aktivní připomínky.' : 'Zatím nic nesplněno.'}</p>
         )}
       </div>
+      {completing && (
+        <CompleteReminderDialog reminder={completing} onClose={() => setCompleting(null)} />
+      )}
     </div>
   )
 }
