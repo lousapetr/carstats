@@ -99,7 +99,7 @@ if os.path.isdir(_dist_dir):
     )
 
     @app.get("/{full_path:path}")
-    async def serve_spa(full_path: str) -> FileResponse:
+    def serve_spa(full_path: str) -> FileResponse:
         # Real endpoints are registered above and win, so anything left under
         # these prefixes is a typo'd or retired route: 404 it rather than
         # handing the client HTML it will try to parse as JSON.

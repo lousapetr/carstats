@@ -28,7 +28,7 @@ target-version = "py312"
 extend-exclude = ["alembic/versions"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
 # B008: FastAPI's Depends(...) is idiomatically used as an argument default.
 ignore = ["B008"]
 

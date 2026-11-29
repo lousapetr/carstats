@@ -41,7 +41,7 @@ def _store_upload(
     response_model=AttachmentRead,
     status_code=status.HTTP_201_CREATED,
 )
-async def upload_attachment(
+def upload_attachment(
     entry_id: int, file: UploadFile, user: CurrentUser, db: DbSession
 ) -> Attachment:
     if db.get(ServiceEntry, entry_id) is None:
@@ -54,7 +54,7 @@ async def upload_attachment(
     response_model=AttachmentRead,
     status_code=status.HTTP_201_CREATED,
 )
-async def upload_reminder_attachment(
+def upload_reminder_attachment(
     reminder_id: int, file: UploadFile, user: CurrentUser, db: DbSession
 ) -> Attachment:
     if db.get(Reminder, reminder_id) is None:
@@ -67,7 +67,7 @@ async def upload_reminder_attachment(
     response_model=AttachmentRead,
     status_code=status.HTTP_201_CREATED,
 )
-async def upload_completion_attachment(
+def upload_completion_attachment(
     completion_id: int, file: UploadFile, user: CurrentUser, db: DbSession
 ) -> Attachment:
     if db.get(ReminderCompletion, completion_id) is None:
