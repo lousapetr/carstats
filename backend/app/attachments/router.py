@@ -21,10 +21,7 @@ def _store_upload(
     reminder_id: int | None = None,
     reminder_completion_id: int | None = None,
 ) -> Attachment:
-    try:
-        relative_path, filename, content_type = storage.save_file(owner_dir, upload)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    relative_path, filename, content_type = storage.save_file(owner_dir, upload)
     attachment = Attachment(
         service_entry_id=service_entry_id,
         reminder_id=reminder_id,

@@ -2,10 +2,10 @@ from datetime import date
 
 
 class DuplicateEntryError(Exception):
-    """Entry matches an existing one; routers map it to 409, `?force=true` bypasses.
+    """Entry matches an existing one; `main.py` maps it to 409, `?force=true` bypasses.
 
-    Deliberately not a ValueError: routers map that to 400, and the client needs
-    a distinct status to offer "save anyway".
+    Deliberately not a `UserInputError` (400): the client needs a distinct status
+    to offer "save anyway".
     """
 
 

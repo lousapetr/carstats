@@ -2,8 +2,8 @@ import mimetypes
 import os
 from typing import override
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.responses import Response
@@ -13,6 +13,8 @@ from app.attachments.router import router as attachments_router
 from app.auth.router import router as auth_router
 from app.car.router import router as car_router
 from app.core.config import settings
+from app.core.duplicates import DuplicateEntryError
+from app.core.errors import UserInputError
 from app.currency.router import router as currency_router
 from app.dashboard.router import router as dashboard_router
 from app.export.router import router as export_router
@@ -48,6 +50,16 @@ app.add_middleware(
     https_only=settings.session_cookie_secure,
     max_age=SESSION_MAX_AGE_SECONDS,
 )
+
+
+@app.exception_handler(UserInputError)
+async def _user_input_error(_request: Request, exc: UserInputError) -> JSONResponse:
+    return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+
+@app.exception_handler(DuplicateEntryError)
+async def _duplicate_entry_error(_request: Request, exc: DuplicateEntryError) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
 
 app.include_router(auth_router)
 app.include_router(car_router, prefix="/api")

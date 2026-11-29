@@ -5,6 +5,7 @@ from pathlib import Path
 from fastapi import UploadFile
 
 from app.core.config import settings
+from app.core.errors import UserInputError
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 # Mirrors the accept="image/*,application/pdf" hint on AttachmentUploader,
@@ -31,7 +32,7 @@ def save_file(owner_dir: str, upload: UploadFile) -> tuple[str, str, str]:
     """
     content_type = upload.content_type or "application/octet-stream"
     if content_type not in ALLOWED_CONTENT_TYPES:
-        raise ValueError(f"Nepodporovaný typ souboru: {content_type}")
+        raise UserInputError(f"Nepodporovaný typ souboru: {content_type}")
 
     target_dir = Path(settings.uploads_dir) / owner_dir
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -46,7 +47,7 @@ def save_file(owner_dir: str, upload: UploadFile) -> tuple[str, str, str]:
             while chunk := upload.file.read(_CHUNK_BYTES):
                 written += len(chunk)
                 if written > MAX_UPLOAD_BYTES:
-                    raise ValueError(
+                    raise UserInputError(
                         "Soubor je příliš velký "
                         f"(max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB)"
                     )

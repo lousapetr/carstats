@@ -1,7 +1,6 @@
 from fastapi import APIRouter, HTTPException, status
 
 from app.core.database import DbSession
-from app.core.duplicates import DuplicateEntryError
 from app.core.security import CurrentUser
 from app.fuel import service
 from app.fuel.models import FuelEntry, FuelEntryCreate, FuelEntryRead
@@ -18,12 +17,7 @@ def list_fuel_entries(user: CurrentUser, db: DbSession) -> list[FuelEntryRead]:
 def create_fuel_entry(
     data: FuelEntryCreate, user: CurrentUser, db: DbSession, force: bool = False
 ) -> FuelEntryRead:
-    try:
-        return service.create_entry(db, data, allow_duplicate=force)
-    except DuplicateEntryError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return service.create_entry(db, data, allow_duplicate=force)
 
 
 @router.put("/{entry_id}", response_model=FuelEntryRead)
@@ -33,12 +27,7 @@ def update_fuel_entry(
     entry = db.get(FuelEntry, entry_id)
     if entry is None:
         raise HTTPException(status_code=404, detail="Fuel entry not found")
-    try:
-        return service.update_entry(db, entry, data, allow_duplicate=force)
-    except DuplicateEntryError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return service.update_entry(db, entry, data, allow_duplicate=force)
 
 
 @router.delete("/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
