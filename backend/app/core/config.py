@@ -49,7 +49,7 @@ class Settings(BaseSettings):
         return self.oauth_redirect_url.lower().startswith("https://")
 
     @model_validator(mode="after")
-    def _require_session_secret(self) -> "Settings":
+    def _require_session_secret(self) -> Settings:
         if len(self.session_secret) < MIN_SESSION_SECRET_LENGTH:
             raise ValueError(
                 "CARSTATS_SESSION_SECRET must be set to a random value of at least "

@@ -7,7 +7,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # ---- backend runtime ----
-FROM python:3.12-slim AS backend
+FROM python:3.14-slim AS backend
 COPY --from=ghcr.io/astral-sh/uv:0.12.2 /uv /uvx /usr/local/bin/
 
 # date.today() drives "Letos", "12 m" and reminder due dates; in UTC it lags
@@ -18,9 +18,10 @@ RUN apt-get update \
 ENV TZ=Europe/Prague
 
 WORKDIR /app/backend
-ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
+# Use the image's Python; fail instead of downloading one if .python-version disagrees.
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 
-COPY backend/pyproject.toml backend/uv.lock ./
+COPY backend/pyproject.toml backend/uv.lock backend/.python-version ./
 RUN uv sync --locked --no-install-project --no-dev
 
 COPY backend/ ./

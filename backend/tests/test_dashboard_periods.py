@@ -10,7 +10,7 @@ TODAY = date(2026, 9, 30)
 
 class _FixedDate(date):
     @classmethod
-    def today(cls) -> "_FixedDate":
+    def today(cls) -> _FixedDate:
         return cls(TODAY.year, TODAY.month, TODAY.day)
 
 
