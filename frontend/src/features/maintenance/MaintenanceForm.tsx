@@ -20,7 +20,7 @@ const fullSchema = z.object({
   description: z.string().max(1000, 'Nejvýše 1000 znaků').optional(),
   cost: z.preprocess(
     emptyToUndefined,
-    z.coerce.number({ error: 'Povinné pole' }).min(0, 'Musí být 0 nebo více'),
+    z.coerce.number().min(0, 'Musí být 0 nebo více').optional(),
   ),
   currency: z.enum(CURRENCY_CODES),
   notes: z.string().max(1000, 'Nejvýše 1000 znaků').optional(),
@@ -57,8 +57,8 @@ const draftSchema = z
 export type MaintenanceFormValues = z.output<typeof draftSchema>
 type MaintenanceFormInput = z.input<typeof draftSchema>
 
-// The complete-entry schema's input type marks mileage and the money fields required,
-// the form's (draft) one leaves them optional; both describe the same field values.
+// The complete-entry schema's input type marks mileage required, the form's (draft)
+// one leaves it optional; both describe the same field values.
 const fullResolver = zodResolver(fullSchema) as unknown as Resolver<
   MaintenanceFormInput,
   unknown,

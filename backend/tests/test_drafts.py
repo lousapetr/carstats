@@ -177,7 +177,7 @@ def test_finishing_a_service_draft(client):
         "cost": 4000,
         "is_draft": False,
     }
-    incomplete = client.put(f"{SERVICE}/{draft['id']}", json={**complete, "cost": None})
+    incomplete = client.put(f"{SERVICE}/{draft['id']}", json={**complete, "mileage_km": None})
     assert incomplete.status_code == 422
     assert client.put(f"{SERVICE}/{draft['id']}", json=complete).status_code == 400
 
@@ -269,7 +269,7 @@ def test_validation_messages_have_no_english_prefix(client):
     empty = client.post(FUEL, json={"is_draft": True}).json()["detail"][0]["msg"]
     assert empty == "Koncept musí obsahovat aspoň jeden údaj."
     missing = client.post(SERVICE, json={"type": "tires"}).json()["detail"][0]["msg"]
-    assert missing == "Chybí povinné údaje: datum, stav tachometru, cena."
+    assert missing == "Chybí povinné údaje: datum, stav tachometru."
 
 
 def test_complete_entry_can_become_a_draft(client):

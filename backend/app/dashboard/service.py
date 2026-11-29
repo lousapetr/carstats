@@ -56,8 +56,7 @@ def _fuel_cost_czk(entry: FuelEntry) -> float:
 
 
 def _service_cost_czk(entry: ServiceEntry) -> float:
-    assert entry.cost is not None
-    return entry.cost * entry.exchange_rate
+    return (entry.cost or 0) * entry.exchange_rate
 
 
 def _avg_consumption(intervals: Sequence[FullToFullInterval]) -> float | None:
@@ -191,7 +190,7 @@ def _timeline(fuel: Sequence[FuelEntry], service: Sequence[ServiceEntry]) -> lis
         ServiceTimelineItem(
             date=_day(e),
             mileage_km=_km(e),
-            cost=round(_service_cost_czk(e), 2),
+            cost=round(_service_cost_czk(e), 2) if e.cost is not None else None,
             service_type=e.type,
             description=e.description,
         )

@@ -99,7 +99,8 @@ A fuel or service entry can be saved unfinished (`is_draft`), with `date`, `mile
 fields (fuel `liters`/`price_per_liter`, service `cost`) nullable. The `*Create` schemas validate it: a
 draft needs at least one substantive field (fuel: mileage, liters, price, notes; service: mileage,
 cost, description, notes — text counts only when non-blank; date, currency, `full_tank` and service
-`type` never count), a non-draft needs every complete-entry field (both → 422). Drafts are invisible to
+`type` never count), a non-draft needs every complete-entry field (both → 422) — service `cost` is optional even on a complete
+entry; the dashboard counts a missing cost as 0, so its type still shows in the cost breakdown at 0 Kč. Drafts are invisible to
 everything that reasons across entries: `recalculate_current_mileage`, `validate_mileage_consistency`,
 the duplicate guard (neither checked on a draft save, nor matched against one), fuel consumption
 (`full_to_full_intervals` callers pass non-drafts), every dashboard figure/list, and the CSV exports.

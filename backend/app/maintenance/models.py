@@ -27,7 +27,7 @@ class ServiceType(StrEnum):
 class ServiceEntryBase(SQLModel):
     # `date_type` because pydantic cannot resolve an annotation shadowed
     # by the field's own name once the field carries a Field(...).
-    # A draft may leave date, mileage and cost empty; a complete entry never does.
+    # A draft may leave date and mileage empty; a complete entry never does. Cost is optional.
     date: date_type | None = Field(default=None, index=True)
     mileage_km: float | None = None
     type: ServiceType
@@ -63,7 +63,6 @@ class ServiceEntryCreate(ServiceEntryBase):
                 for label, value in (
                     ("datum", self.date),
                     ("stav tachometru", self.mileage_km),
-                    ("cena", self.cost),
                 )
                 if value is None
             ]
@@ -75,5 +74,5 @@ class ServiceEntryCreate(ServiceEntryBase):
 class ServiceEntryRead(ServiceEntryBase):
     id: int
     exchange_rate: float  # rate_to_czk snapshot used for this entry
-    cost_czk: float | None  # None while cost is missing (drafts only)
+    cost_czk: float | None  # None while cost is missing
     attachments: list[AttachmentRead] = []

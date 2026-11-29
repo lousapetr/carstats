@@ -177,7 +177,7 @@ export type TimelineItem =
       date: string
       kind: 'service'
       mileage_km: number
-      cost: number
+      cost: number | null
       service_type: ServiceType
       description: string | null
     }

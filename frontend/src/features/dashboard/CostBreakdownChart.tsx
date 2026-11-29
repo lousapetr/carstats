@@ -44,11 +44,12 @@ export function CostBreakdownChart({
   // Narrow screens give the bars room and wrap the category names instead.
   const axisWidth = chartWidth > 0 && chartWidth < 400 ? 64 : 104
 
+  // maintenance_by_type lists every type with an entry in the period, so a
+  // zero-cost category still gets a (clickable) row.
   const rows = [
-    { key: 'fuel', value: data.fuel_total },
+    ...(data.fuel_total > 0 ? [{ key: 'fuel', value: data.fuel_total }] : []),
     ...Object.entries(data.maintenance_by_type).map(([key, value]) => ({ key, value })),
   ]
-    .filter((row) => row.value > 0)
     .sort((a, b) => b.value - a.value)
     .map((row) => ({ ...row, name: CATEGORY_LABELS[row.key] ?? row.key }))
 
@@ -94,7 +95,7 @@ export function CostBreakdownChart({
               layout="vertical"
               margin={{ top: PLOT_TOP, right: VALUE_LABEL_WIDTH, bottom: 0, left: 0 }}
             >
-              <XAxis type="number" hide domain={[0, 'dataMax']} />
+              <XAxis type="number" hide domain={[0, (max: number) => Math.max(max, 1)]} />
               <YAxis
                 type="category"
                 dataKey="name"

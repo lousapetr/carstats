@@ -43,15 +43,15 @@ def _fuel_row(e: FuelEntry) -> list[str]:
 
 
 def _service_row(e: ServiceEntry) -> list[str]:
-    assert e.date is not None and e.mileage_km is not None and e.cost is not None
+    assert e.date is not None and e.mileage_km is not None
     return [
         str(e.date),
         f"{e.mileage_km:g}",
         e.type.value,
         e.description or "",
-        f"{e.cost:.2f}",
+        f"{e.cost:.2f}" if e.cost is not None else "",
         e.currency.value,
-        f"{e.cost * e.exchange_rate:.2f}",
+        f"{e.cost * e.exchange_rate:.2f}" if e.cost is not None else "",
         e.notes or "",
     ]
 

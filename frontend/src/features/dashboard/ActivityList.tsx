@@ -3,6 +3,8 @@ import { formatCzk, formatKm, formatLiters, formatPricePerLiter } from '../../li
 import { SERVICE_TYPE_LABELS } from '../../lib/serviceTypes'
 import type { TimelineItem } from '../../types'
 
+const DASH = '–'
+
 const ACTIVITY_LIMIT = 10
 
 function ActivityLabel({ item }: { item: TimelineItem }) {
@@ -41,7 +43,7 @@ export function ActivityList({ items, empty }: { items: TimelineItem[]; empty: s
               </span>
             </span>
             <span className="shrink-0 text-gray-500 dark:text-gray-400">
-              {formatCzk(item.cost)}
+              {item.cost !== null ? formatCzk(item.cost) : DASH}
             </span>
           </div>
           <div className="text-gray-700 sm:hidden dark:text-gray-300">

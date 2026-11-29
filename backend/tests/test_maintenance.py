@@ -165,3 +165,23 @@ def test_update_service_entry_ignores_itself(client):
     entry = client.post("/api/service-entries", json=SERVICE).json()
     response = client.put(f"/api/service-entries/{entry['id']}", json={**SERVICE, "cost": 90})
     assert response.status_code == 200
+
+
+def test_complete_service_entry_without_cost(client):
+    response = client.post(
+        "/api/service-entries",
+        json={"date": "2026-03-01", "mileage_km": 1000, "type": "vignette"},
+    )
+    assert response.status_code == 201
+    body = response.json()
+    assert body["is_draft"] is False
+    assert body["cost"] is None
+    assert body["cost_czk"] is None
+
+    dashboard = client.get("/api/dashboard").json()
+    assert dashboard["cost_breakdown"]["maintenance_by_type"] == {"vignette": 0}
+    assert dashboard["totals"]["maintenance"] == 0
+    assert dashboard["activity"][0]["cost"] is None
+
+    row = client.get("/api/export/maintenance.csv").text.splitlines()[1]
+    assert row.split(",")[4] == ""

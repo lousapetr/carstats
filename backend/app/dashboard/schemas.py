@@ -22,7 +22,7 @@ class ServiceTimelineItem(BaseModel):
     date: date
     kind: Literal["service"] = "service"
     mileage_km: float
-    cost: float
+    cost: float | None  # None when the entry has no cost
     service_type: ServiceType
     description: str | None
 
