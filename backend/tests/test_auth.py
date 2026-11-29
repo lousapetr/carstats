@@ -212,3 +212,16 @@ def test_session_cookie_carries_hardening_flags(monkeypatch):
     assert "httponly" in cookie
     assert "samesite=lax" in cookie
     assert f"Max-Age={SESSION_MAX_AGE_SECONDS}" in cookie
+
+
+def test_callback_returns_to_the_configured_frontend(anon_client, monkeypatch):
+    monkeypatch.setattr(settings, "allowed_emails", "me@example.com")
+    monkeypatch.setattr(settings, "frontend_url", "http://127.0.0.1:5173")
+    ok = _callback_with_userinfo(
+        anon_client, monkeypatch, {"email": "me@example.com", "email_verified": True}
+    )
+    assert ok.headers["location"] == "http://127.0.0.1:5173/"
+    rejected = _callback_with_userinfo(
+        anon_client, monkeypatch, {"email": "stranger@example.com", "email_verified": True}
+    )
+    assert rejected.headers["location"] == "http://127.0.0.1:5173/?error=not-allowed"

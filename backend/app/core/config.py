@@ -21,6 +21,10 @@ class Settings(BaseSettings):
 
     allowed_emails: str = ""
 
+    # Origin /auth/callback sends the browser back to; empty means this server's
+    # own. run_dev.sh points it at the Vite dev server.
+    frontend_url: str = ""
+
     # Unset, the Secure flag follows oauth_redirect_url's scheme: https in
     # production, http for local dev where a Secure cookie never comes back.
     cookie_secure: bool | None = None

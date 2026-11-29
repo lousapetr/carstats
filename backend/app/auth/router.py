@@ -24,7 +24,7 @@ def _back_to_login(reason: str) -> RedirectResponse:
     way back. The reason is a short code the login screen turns into a Czech
     message; the SPA drops the parameter as soon as it has shown it.
     """
-    return RedirectResponse(url=f"/?error={reason}")
+    return RedirectResponse(url=f"{settings.frontend_url}/?error={reason}")
 
 
 @router.get("/login")
@@ -59,7 +59,7 @@ async def callback(request: Request) -> RedirectResponse:
         return _back_to_login("not-allowed")
 
     request.session["user_email"] = email
-    return RedirectResponse(url="/")
+    return RedirectResponse(url=f"{settings.frontend_url}/")
 
 
 @router.get("/me")

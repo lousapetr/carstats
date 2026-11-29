@@ -8,40 +8,42 @@ of Google accounts that all share the same car log.
 
 ## Local development
 
-### Backend
+Always use `127.0.0.1`, never `localhost`: the browser treats them as different
+sites, so a sign-in started on one loses its cookie on the other and fails with
+"Nepodařilo se přihlásit".
+
+### One-time setup
+
+1. `cp backend/.env.example backend/.env` and fill in:
+   - `CARSTATS_SESSION_SECRET`: `openssl rand -hex 32`
+   - `CARSTATS_ALLOWED_EMAILS`: your Google account
+   - `CARSTATS_GOOGLE_CLIENT_ID` / `CARSTATS_GOOGLE_CLIENT_SECRET`: from a Google OAuth
+     client (see step 4 of the production setup) that lists
+     `http://127.0.0.1:8000/auth/callback` as an authorized redirect URI, which is
+     also what `CARSTATS_OAUTH_REDIRECT_URL` must say.
+2. Optionally, `./restore.sh` to work against a copy of the production data (see
+   [Restoring](#restoring)).
+
+### Running the app (after every pull or change)
 
 ```bash
-cd backend
-uv sync
-cp .env.example .env     # SESSION_SECRET (`openssl rand -hex 32`) and ALLOWED_EMAILS
-                         # are required; Google OAuth creds aren't needed to
-                         # exercise most of the API locally
-uv run alembic upgrade head
-uv run uvicorn app.main:app --reload
+./run_dev.sh
 ```
 
-Runs on `http://localhost:8000`. Interactive API docs at `/docs`.
+It installs dependencies, applies migrations, starts the backend (:8000) and the
+Vite dev server (:5173) on `127.0.0.1` only, and opens **http://127.0.0.1:5173** in
+Firefox. Sign in there the first time (and every 30 days). Code edits reload on
+their own; Ctrl+C stops everything. Rerun it after a `git pull` or a change to
+dependencies or migrations.
 
-Run tests: `uv run pytest`. Lint: `uv run ruff check .`.
-
-### Frontend
+### Checks before committing
 
 ```bash
-cd frontend
-npm install
-npm run dev     # live reload on :5173
-# or
-npm run build   # refresh what the backend serves on :8000
+(cd backend && uv run pytest && uv run ruff check . && uv run basedpyright)
+(cd frontend && npm run build && npm run lint)
 ```
 
-Runs on `http://localhost:5173` and proxies `/api` and `/auth` to the backend
-on port 8000 (see `frontend/vite.config.ts`).
-
-Since real Google sign-in requires registered OAuth credentials and a
-reachable redirect URL, local development against `/api/*` without signing
-in will get a 401 — testing the authenticated app end-to-end happens after
-the production deploy below, or by registering an OAuth client with
-`http://localhost:8000/auth/callback` as an additional redirect URI.
+API docs are at http://127.0.0.1:8000/docs (sign in first).
 
 ## Production deployment (Oracle Cloud free VM + Cloudflare Tunnel)
 
