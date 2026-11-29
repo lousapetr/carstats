@@ -1,0 +1,8 @@
+{
+  "name": "carstats-e2e",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "puppeteer-core": "25.19.0"
+  }
+}

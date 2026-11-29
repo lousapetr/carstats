@@ -13,3 +13,5 @@ backend/.pytest_cache
 
 .env
 **/.env
+
+e2e

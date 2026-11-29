@@ -56,8 +56,24 @@ npm run build    # tsc -b && vite build; also generates the PWA manifest/service
 npm run lint     # oxlint
 ```
 
-No frontend test runner is configured — verification is via `tsc`/`vite build` (type
-errors fail the build) and manual testing.
+No frontend unit-test runner is configured — verification is via `tsc`/`vite build` (type
+errors fail the build), the browser checks below, and manual testing.
+
+### Browser checks (`e2e/`)
+
+```bash
+./e2e/run.sh                          # every e2e/tests/*.mjs
+./e2e/run.sh e2e/tests/dashboard.mjs  # one file
+```
+
+Builds the frontend, then per test file starts uvicorn on `127.0.0.1:8123` with an empty
+temp database and drives headless system Firefox through `puppeteer-core` (WebDriver BiDi;
+`E2E_BROWSER` overrides the binary). Login is bypassed by signing a session cookie with a
+one-off `CARSTATS_SESSION_SECRET`, so `.env` and real data are never touched. Tests seed
+through the API (`api()` in `e2e/lib.mjs`), assert with `check()`, run at phone width, and
+save screenshots to the temp directory the script prints. The ČNB rate fetch failing in a
+network-restricted sandbox is expected. In Claude Code's sandbox `~/.npm` is read-only, so
+run it as `npm_config_cache=$TMPDIR/npm ./e2e/run.sh`.
 
 ## Architecture
 
