@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { useRef } from 'react'
-import { type DefaultValues, type Resolver, useForm } from 'react-hook-form'
+import { type DefaultValues, type FieldErrors, type Resolver, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { currencyApi } from '../../api/currency'
 import { Button } from '../../components/ui/Button'
 import { dateInputClass, Field, inputClass } from '../../components/ui/Field'
+import { confirmDialog } from '../../lib/confirmBus'
 import { CURRENCIES, CURRENCY_CODES, CURRENCY_LABELS } from '../../lib/currencies'
 import { todayIso } from '../../lib/dates'
 import { SERVICE_TYPE_VALUES, SERVICE_TYPES } from '../../lib/serviceTypes'
@@ -26,8 +27,7 @@ const fullSchema = z.object({
 })
 
 // A draft may leave date, mileage and cost empty, as long as one substantive
-// field is filled in. That error sits on `notes` because react-hook-form drops
-// `root` errors on submit.
+// field is filled in. When it fails too, the form shows the full schema's errors.
 const draftSchema = z
   .object({
     date: z.string().transform((v) => v || undefined),
@@ -90,21 +90,30 @@ export function MaintenanceForm({
   submitLabel?: string
   onCancel?: () => void
 }) {
-  // See FuelForm: the pressed submit button decides draft vs. complete.
-  const modeRef = useRef<'full' | 'draft'>('full')
-  const resolver: Resolver<MaintenanceFormInput, unknown, MaintenanceFormValues> = (
+  // One submit button: a complete entry saves as such; an incomplete one that still
+  // passes the draft schema is offered as a Koncept. Anything else shows the full errors.
+  const incompleteRef = useRef<FieldErrors<MaintenanceFormInput> | null>(null)
+  const resolver: Resolver<MaintenanceFormInput, unknown, MaintenanceFormValues> = async (
     values,
     context,
     options,
-  ) =>
-    modeRef.current === 'draft'
-      ? draftResolver(values, context, options)
-      : fullResolver(values, context, options)
+  ) => {
+    const full = await fullResolver(values, context, options)
+    if (Object.keys(full.errors).length === 0) {
+      incompleteRef.current = null
+      return full
+    }
+    const draft = await draftResolver(values, context, options)
+    if (Object.keys(draft.errors).length > 0) return full
+    incompleteRef.current = full.errors
+    return draft
+  }
 
   const {
     register,
     handleSubmit,
     reset,
+    setError,
     watch,
     formState: { errors, isSubmitting: isFormSubmitting },
   } = useForm<MaintenanceFormInput, unknown, MaintenanceFormValues>({
@@ -122,9 +131,28 @@ export function MaintenanceForm({
   return (
     <form
       onSubmit={handleSubmit(async (values) => {
+        const missing = incompleteRef.current
+        if (missing) {
+          const asDraft = await confirmDialog('Některé údaje chybí. Uložit jako koncept?', {
+            confirmLabel: 'Uložit koncept',
+            variant: 'primary',
+          })
+          if (!asDraft) {
+            Object.entries(missing).forEach(([name, error], i) => {
+              if (error?.message) {
+                setError(
+                  name as keyof MaintenanceFormInput,
+                  { message: error.message },
+                  { shouldFocus: i === 0 },
+                )
+              }
+            })
+            return
+          }
+        }
         // See FuelForm: reset only after the server accepted the entry.
         try {
-          await onSubmit(values, { draft: modeRef.current === 'draft' })
+          await onSubmit(values, { draft: missing !== null })
         } catch {
           return
         }
@@ -183,21 +211,8 @@ export function MaintenanceForm({
         </Field>
       </div>
       <div className="col-span-2 flex gap-2">
-        <Button
-          type="submit"
-          disabled={busy}
-          className="flex-1"
-          onClick={() => (modeRef.current = 'full')}
-        >
+        <Button type="submit" disabled={busy} className="flex-1">
           {busy ? 'Ukládám…' : (submitLabel ?? 'Zapsat servis')}
-        </Button>
-        <Button
-          type="submit"
-          variant="secondary"
-          disabled={busy}
-          onClick={() => (modeRef.current = 'draft')}
-        >
-          Uložit jako rozpracované
         </Button>
         {onCancel && (
           <Button type="button" variant="secondary" onClick={onCancel}>

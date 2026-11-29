@@ -59,7 +59,7 @@ export function FuelLogPage() {
     onSuccess: invalidate,
     meta: {
       successMessage: (entry) =>
-        (entry as FuelEntry).is_draft ? 'Uloženo jako rozpracované.' : 'Tankování uloženo.',
+        (entry as FuelEntry).is_draft ? 'Uloženo jako koncept.' : 'Tankování uloženo.',
       confirmsDuplicate: true,
     },
   })
@@ -80,7 +80,7 @@ export function FuelLogPage() {
     },
     meta: {
       successMessage: (entry) =>
-        (entry as FuelEntry).is_draft ? 'Uloženo jako rozpracované.' : 'Změny uloženy.',
+        (entry as FuelEntry).is_draft ? 'Uloženo jako koncept.' : 'Změny uloženy.',
       confirmsDuplicate: true,
     },
   })
@@ -133,7 +133,7 @@ export function FuelLogPage() {
                 {entry.mileage_km !== null ? formatKm(entry.mileage_km) : DASH}
                 {entry.is_draft && (
                   <span className="ml-2 rounded bg-sky-100 px-1.5 py-0.5 text-xs font-normal text-sky-800 dark:bg-sky-900 dark:text-sky-200">
-                    rozpracované
+                    koncept
                   </span>
                 )}
                 {!entry.full_tank && (

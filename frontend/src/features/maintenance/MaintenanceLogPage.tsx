@@ -81,7 +81,7 @@ export function MaintenanceLogPage() {
     onSuccess: invalidate,
     meta: {
       successMessage: (entry) =>
-        (entry as ServiceEntry).is_draft ? 'Uloženo jako rozpracované.' : 'Servisní záznam uložen.',
+        (entry as ServiceEntry).is_draft ? 'Uloženo jako koncept.' : 'Servisní záznam uložen.',
       confirmsDuplicate: true,
     },
   })
@@ -103,7 +103,7 @@ export function MaintenanceLogPage() {
     },
     meta: {
       successMessage: (entry) =>
-        (entry as ServiceEntry).is_draft ? 'Uloženo jako rozpracované.' : 'Změny uloženy.',
+        (entry as ServiceEntry).is_draft ? 'Uloženo jako koncept.' : 'Změny uloženy.',
       confirmsDuplicate: true,
     },
   })
@@ -190,7 +190,7 @@ export function MaintenanceLogPage() {
                   {SERVICE_TYPE_LABELS[entry.type]} · {entry.date ? formatDate(entry.date) : DASH}
                   {entry.is_draft && (
                     <span className="ml-2 rounded bg-sky-100 px-1.5 py-0.5 text-xs font-normal text-sky-800 dark:bg-sky-900 dark:text-sky-200">
-                      rozpracované
+                      koncept
                     </span>
                   )}
                 </div>

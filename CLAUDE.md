@@ -107,7 +107,8 @@ They still snapshot `exchange_rate`. Finishing a draft is a PUT with `is_draft=f
 full duplicate + mileage validation like any save; a complete entry may also be turned back into a
 draft. Lists put drafts first (newest-created, then id), with `consumption_l_per_100km` null; the
 dashboard lists them in the non-period-scoped `drafts` field, linking to `/fuel?edit=<id>` or
-`/maintenance?edit=<id>`. The forms pick the draft or full zod schema by which submit button was pressed.
+`/maintenance?edit=<id>`. The forms have one submit button: an entry failing the full zod schema but passing the draft one
+prompts "Uložit jako koncept?" (the UI calls drafts "koncept"); declining marks the missing fields.
 
 ### Duplicate-entry guard
 

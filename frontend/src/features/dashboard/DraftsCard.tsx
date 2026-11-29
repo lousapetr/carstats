@@ -25,7 +25,7 @@ export function DraftsCard({ drafts }: { drafts: DraftItem[] }) {
   return (
     <Card className="flex flex-col gap-2">
       <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-        Rozpracované záznamy
+        Koncepty
       </h2>
       {drafts.map((d) => (
         <Link

@@ -267,7 +267,7 @@ def test_draft_accepts_attachments_and_keeps_them_when_finished(client, monkeypa
 
 def test_validation_messages_have_no_english_prefix(client):
     empty = client.post(FUEL, json={"is_draft": True}).json()["detail"][0]["msg"]
-    assert empty == "Rozpracovaný záznam musí obsahovat aspoň jeden údaj."
+    assert empty == "Koncept musí obsahovat aspoň jeden údaj."
     missing = client.post(SERVICE, json={"type": "tires"}).json()["detail"][0]["msg"]
     assert missing == "Chybí povinné údaje: datum, stav tachometru, cena."
 

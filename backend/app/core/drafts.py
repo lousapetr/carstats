@@ -3,7 +3,7 @@ from pydantic_core import PydanticCustomError
 
 def draft_empty_error() -> PydanticCustomError:
     return PydanticCustomError(
-        "draft_empty", "Rozpracovaný záznam musí obsahovat aspoň jeden údaj."
+        "draft_empty", "Koncept musí obsahovat aspoň jeden údaj."
     )
 
 

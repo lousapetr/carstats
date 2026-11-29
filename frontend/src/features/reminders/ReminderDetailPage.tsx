@@ -184,7 +184,7 @@ function CompletionItem({ reminder, completion }: { reminder: ReminderDetail; co
               </Link>
               {entry.is_draft && (
                 <span className="ml-2 rounded bg-sky-100 px-1.5 py-0.5 text-xs text-sky-800 dark:bg-sky-900 dark:text-sky-200">
-                  rozpracované
+                  koncept
                 </span>
               )}
             </div>
