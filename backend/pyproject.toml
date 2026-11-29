@@ -40,3 +40,5 @@ asyncio_mode = "auto"
 venvPath = "."
 venv = ".venv"
 ignore = ["tests", "alembic/versions"]
+# Dependency-only params (`user: CurrentUser` auth gates) are never read in the body.
+reportUnusedParameter = false

@@ -48,8 +48,7 @@ def save_file(owner_dir: str, upload: UploadFile) -> tuple[str, str, str]:
                 written += len(chunk)
                 if written > MAX_UPLOAD_BYTES:
                     raise UserInputError(
-                        "Soubor je příliš velký "
-                        f"(max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB)"
+                        f"Soubor je příliš velký (max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB)"
                     )
                 _ = fh.write(chunk)
     except BaseException:

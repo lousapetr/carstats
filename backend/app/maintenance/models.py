@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from datetime import date as date_type
 from enum import StrEnum
-from typing import Self
+from typing import ClassVar, Self
 
 from pydantic import model_validator
 from sqlmodel import Field, Index, SQLModel
@@ -38,7 +38,9 @@ class ServiceEntryBase(SQLModel):
 
 class ServiceEntry(ServiceEntryBase, table=True):
     # Serves the non-draft mileage ordering, max() and duplicate lookup; id rides along as rowid.
-    __table_args__ = (Index("ix_serviceentry_is_draft_mileage_km", "is_draft", "mileage_km"),)
+    __table_args__: ClassVar[tuple[Index, ...]] = (
+        Index("ix_serviceentry_is_draft_mileage_km", "is_draft", "mileage_km"),
+    )
 
     id: int | None = Field(default=None, primary_key=True)
     exchange_rate: float = 1.0  # rate_to_czk snapshot at entry time
