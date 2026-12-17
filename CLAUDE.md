@@ -322,6 +322,13 @@ once it resolves, so a rejected entry stays on screen to be corrected — don't 
 
 ### Tests
 
+Write tests first: for every feature or bug fix, add the test cases (`backend/tests/` for the API,
+`e2e/tests/` for the UI), run them and confirm they fail because the behaviour is missing – not on a
+setup or import error – then implement until they pass. A UI test that stops at the first missing
+element proves nothing about its later checks, so break each covered behaviour temporarily and
+confirm its check fails. Tests guarding behaviour that already works (e.g. before a refactor) should
+pass both before and after. Report the failing and the passing run.
+
 `backend/tests/conftest.py` gives each test a fresh temp-file SQLite DB via the `client`
 (authenticated) and `anon_client` (unauthenticated, for 401 checks) fixtures — tests never
 touch the real dev `data/carstats.db`.
