@@ -9,7 +9,7 @@ from app.car.service import (
     validate_mileage_consistency,
 )
 from app.core.duplicates import DuplicateEntryError, czech_date
-from app.currency.service import get_rate
+from app.currency.service import get_rate_for_date
 from app.fuel.models import FuelEntry, FuelEntryCreate, FuelEntryRead
 
 
@@ -165,7 +165,7 @@ def create_entry(
     db: Session, data: FuelEntryCreate, *, allow_duplicate: bool = False
 ) -> FuelEntryRead:
     _validate_complete(db, data, allow_duplicate=allow_duplicate, exclude_id=None)
-    exchange_rate = get_rate(db, data.currency)
+    exchange_rate = get_rate_for_date(db, data.currency, data.date)
 
     entry = FuelEntry(
         date=data.date,
@@ -190,7 +190,9 @@ def update_entry(
     db: Session, entry: FuelEntry, data: FuelEntryCreate, *, allow_duplicate: bool = False
 ) -> FuelEntryRead:
     _validate_complete(db, data, allow_duplicate=allow_duplicate, exclude_id=entry.id)
-    exchange_rate = get_rate(db, data.currency)
+    exchange_rate = entry.exchange_rate
+    if data.date != entry.date or data.currency != entry.currency:
+        exchange_rate = get_rate_for_date(db, data.currency, data.date)
 
     entry.date = data.date
     entry.mileage_km = data.mileage_km

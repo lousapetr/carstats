@@ -1,6 +1,7 @@
 import io
 
 from app.core.config import settings
+from tests.conftest import cnb_text
 
 FUEL = "/api/fuel-entries"
 SERVICE = "/api/service-entries"
@@ -193,15 +194,17 @@ def test_finishing_a_service_draft(client):
     assert client.put(f"{SERVICE}/{dup['id']}", json=finish_dup).status_code == 409
 
 
-def test_finishing_a_draft_takes_the_current_exchange_rate(client, monkeypatch):
+def test_finishing_a_draft_takes_the_rate_of_its_date(client, monkeypatch):
     fuel = client.post(FUEL, json={"is_draft": True, "liters": 30, "currency": "EUR"}).json()
     service = client.post(
         SERVICE, json={"is_draft": True, "type": "tires", "cost": 100, "currency": "EUR"}
     ).json()
     assert fuel["exchange_rate"] == service["exchange_rate"] == 25.0
 
-    monkeypatch.setattr("app.fuel.service.get_rate", lambda db, currency: 26.0)
-    monkeypatch.setattr("app.maintenance.service.get_rate", lambda db, currency: 26.0)
+    monkeypatch.setattr(
+        "app.currency.cnb_client.fetch_daily_text",
+        lambda day=None: cnb_text(day).replace("|EUR|25.0", "|EUR|26.0"),
+    )
     done_fuel = client.put(
         f"{FUEL}/{fuel['id']}",
         json={

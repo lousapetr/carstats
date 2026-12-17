@@ -129,7 +129,7 @@ entry; the dashboard counts a missing cost as 0, so its type still shows in the 
 everything that reasons across entries: `recalculate_current_mileage`, `validate_mileage_consistency`,
 the duplicate guard (neither checked on a draft save, nor matched against one), fuel consumption
 (`full_to_full_intervals` callers pass non-drafts), every dashboard figure/list, and the CSV exports.
-They still snapshot `exchange_rate`. Finishing a draft is a PUT with `is_draft=false`, which runs the
+They still snapshot `exchange_rate` (the current rate while undated). Finishing a draft is a PUT with `is_draft=false`, which runs the
 full duplicate + mileage validation like any save; a complete entry may also be turned back into a
 draft. Lists put drafts first (newest-created, then id), with `consumption_l_per_100km` null; the
 dashboard lists them in the non-period-scoped `drafts` field, linking to `/fuel?edit=<id>` or
@@ -171,7 +171,7 @@ záznam" (or the history item's action) navigates to `/maintenance` with router 
 `linkCompletion`, the page pre-fills its create form, and once the entry is saved (draft or complete)
 it calls `PUT /reminder-completions/{id}/service-entry`.
 
-### Currency: snapshot-at-entry-time, not live conversion
+### Currency: snapshot for the entry's date, not live conversion
 
 `CurrencyRate` holds one `rate_to_czk` per non-CZK currency (CZK is always 1.0, not
 stored), lazily seeded from `DEFAULT_RATES_TO_CZK` and then refreshed from the ČNB daily
@@ -180,13 +180,25 @@ logs a warning and keeps the cached rates, then backs off for `FETCH_RETRY_AFTER
 pinning the whole day. That once-a-day check reads the newest row's `updated_at`, so seeded
 rows are stamped `SEEDED_AT` (1970) instead of "now" — `updated_at` means "when ČNB last told
 us this rate", and a seeded-only table must not look fresh. `parse_rates` skips a row it cannot
-make sense of instead of discarding the whole fixing, and `_ensure_rates_fresh` catches broadly
+make sense of instead of discarding the whole fixing, and `_fetch_fixing` catches broadly
 on top of that, because it runs inside entry creation and must never 500 it. Rates are
 read-only to the user — there is no
-`PUT`, and the fuel/maintenance forms show the current rate disabled, for information only.
+`PUT`, and the fuel/maintenance forms show the rate that will be stored disabled, for information only.
+
+`CurrencyRateDaily` is the permanent per-day cache (a whole fixing per `rate_date`), filled by the
+daily refresh and by `get_fixing_rates(day)`, which fetches a missing day from ČNB. ČNB answers a
+weekend/holiday with the previous fixing: for a past day that is cached under the requested day too,
+but for today (the fixing appears around 14:30) or a future date only under its own date, so today is
+asked again. A failed fetch caches nothing, shares the `FETCH_RETRY_AFTER` backoff, and the entry
+falls back to the nearest older cached rate, then the `CurrencyRate` one.
+
+Entries take `get_rate_for_date(currency, date)` on create, and on update only when `date` or
+`currency` changes – any other edit keeps the stored rate. `GET /api/currency-rates?date=` returns the
+same rates for the forms (`lib/useExchangeRate.ts`). `python -m app.currency.recalculate_rates
+[--apply]` resets the stored rates of existing entries to the fixing of their date.
 
 Every `FuelEntry`/`ServiceEntry` stores the *original* currency/amount plus a copy of the
-exchange rate that was active when it was logged (`exchange_rate` column), so a later
+exchange rate of its date (`exchange_rate` column), so a later
 fixing never retroactively changes past dashboard totals — the dashboard
 (`dashboard/service.py`) always sums the CZK-converted values using each entry's own stored
 rate, never today's. When adding new money fields, follow this pattern rather than

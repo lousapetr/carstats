@@ -102,6 +102,7 @@ export function FuelLogPage() {
           <FuelForm
             key={editingEntry?.id ?? 'new'}
             defaultValues={editingEntry ? toFormValues(editingEntry) : undefined}
+            savedRate={editingEntry ?? undefined}
             submitLabel={
               editingEntry ? (editingEntry.is_draft ? 'Dokončit' : 'Uložit změny') : undefined
             }

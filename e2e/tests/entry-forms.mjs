@@ -21,6 +21,14 @@ for (let i = 1; i <= 8; i++) {
   })
 }
 
+const euroEntry = await api('/api/fuel-entries', {
+  date: '2026-11-25',
+  mileage_km: 20000,
+  liters: 40,
+  price_per_liter: 1.5,
+  currency: 'EUR',
+})
+
 /** Scrolls to the bottom, opens the last entry's Upravit and returns the form's top edge. */
 async function editLastEntry(page, h) {
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
@@ -66,6 +74,18 @@ await run(async (page, h) => {
   const fuel = await editLastEntry(page, h)
   check(fuel.before > 300 && Math.abs(fuel.formTop) < 60, `fuel Upravit scrolls to the form (top ${fuel.formTop}px)`)
   await h.shot('fuel-upravit')
+
+  await page.goto(`${h.base}/fuel?edit=${euroEntry.id}`, { waitUntil: 'networkidle0' })
+  const rateField = h.field('Kurz k CZK (ČNB)')
+  check(
+    Number(await page.$eval(rateField, (e) => e.value)) === euroEntry.exchange_rate,
+    'editing shows the rate saved with the entry',
+  )
+  await page.select(h.field('Měna'), 'HUF')
+  await sleep(1000)
+  const forint = Number(await page.$eval(rateField, (e) => e.value))
+  check(forint > 0 && forint < 1, `changing the currency shows its rate (${forint})`)
+  await h.shot('fuel-rate')
 
   await page.goto(`${h.base}/maintenance`, { waitUntil: 'networkidle0' })
   await page.type(h.field('Stav tachometru (km)'), '12000')

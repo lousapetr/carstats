@@ -1,7 +1,9 @@
 from datetime import UTC, datetime
+from datetime import date as date_type
 from enum import StrEnum
+from typing import ClassVar
 
-from sqlmodel import Field, SQLModel
+from sqlmodel import Field, SQLModel, UniqueConstraint
 
 
 class Currency(StrEnum):
@@ -41,6 +43,18 @@ class CurrencyRate(CurrencyRateBase, table=True):
     id: int | None = Field(default=None, primary_key=True)
     currency: Currency = Field(unique=True)
     updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class CurrencyRateDaily(CurrencyRateBase, table=True):
+    """Permanent cache of the rates valid on `rate_date`; a whole fixing is stored at once."""
+
+    __table_args__: ClassVar[tuple[UniqueConstraint, ...]] = (
+        UniqueConstraint("rate_date", "currency", name="uq_currencyratedaily_rate_date_currency"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    rate_date: date_type
+    fetched_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
 class CurrencyRateRead(CurrencyRateBase):

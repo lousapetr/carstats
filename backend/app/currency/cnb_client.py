@@ -1,3 +1,6 @@
+from dataclasses import dataclass
+from datetime import date, datetime
+
 import httpx
 
 from app.currency.models import Currency
@@ -8,8 +11,18 @@ CNB_DAILY_RATES_URL = (
 )
 
 
-def fetch_daily_text() -> str:
-    response = httpx.get(CNB_DAILY_RATES_URL, timeout=10.0)
+@dataclass(frozen=True)
+class Fixing:
+    # The day ČNB published it, which may precede the day asked for.
+    date: date
+    rates: dict[Currency, float]
+
+
+def fetch_daily_text(day: date | None = None) -> str:
+    """The fixing valid on `day` (the latest one by default). For a weekend, a holiday or a
+    day not fixed yet, ČNB answers with the last fixing before it."""
+    params = {"date": f"{day:%d.%m.%Y}"} if day is not None else None
+    response = httpx.get(CNB_DAILY_RATES_URL, params=params, timeout=10.0)
     _ = response.raise_for_status()
     return response.text
 
@@ -38,3 +51,10 @@ def parse_rates(text: str) -> dict[Currency, float]:
             continue
         rates[currency] = value / units
     return rates
+
+
+def parse_fixing(text: str) -> Fixing:
+    """Raises ValueError when the header ("05 Sep 2025 #173") carries no date."""
+    header = text.strip().partition("\n")[0]
+    fixing_date = datetime.strptime(header.partition("#")[0].strip(), "%d %b %Y").date()
+    return Fixing(date=fixing_date, rates=parse_rates(text))
