@@ -5,10 +5,11 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from sqlalchemy import create_engine, text
-from sqlmodel import SQLModel
+from sqlmodel import Session, SQLModel, col, select
 
 from alembic import command
 from app.core.config import settings
+from app.maintenance.models import ServiceEntry, ServiceType
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -30,6 +31,17 @@ def test_migrations_match_models(migrated_db_url: str) -> None:
         diff = compare_metadata(MigrationContext.configure(connection), SQLModel.metadata)
     engine.dispose()
     assert diff == []
+
+
+def test_migrated_schema_accepts_every_service_type(migrated_db_url: str) -> None:
+    engine = create_engine(migrated_db_url)
+    with Session(engine) as session:
+        session.add_all(ServiceEntry(type=service_type) for service_type in ServiceType)
+        session.commit()
+    with Session(engine) as session:
+        stored = session.exec(select(ServiceEntry.type).order_by(col(ServiceEntry.id))).all()
+    engine.dispose()
+    assert stored == list(ServiceType)
 
 
 def test_draft_downgrade_deletes_drafts_and_their_files(
