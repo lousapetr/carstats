@@ -10,7 +10,7 @@ from app.car.service import (
     validate_mileage_consistency,
 )
 from app.core.duplicates import DuplicateEntryError, czech_date, normalize_text
-from app.currency.service import get_rate
+from app.currency.service import get_rate_for_date
 from app.maintenance.models import ServiceEntry, ServiceEntryCreate, ServiceEntryRead
 
 
@@ -75,7 +75,7 @@ def create_entry(
     db: Session, data: ServiceEntryCreate, *, allow_duplicate: bool = False
 ) -> ServiceEntryRead:
     _validate_complete(db, data, allow_duplicate=allow_duplicate, exclude_id=None)
-    exchange_rate = get_rate(db, data.currency)
+    exchange_rate = get_rate_for_date(db, data.currency, data.date)
 
     entry = ServiceEntry(
         date=data.date,
@@ -100,7 +100,9 @@ def update_entry(
 ) -> ServiceEntryRead:
     assert entry.id is not None
     _validate_complete(db, data, allow_duplicate=allow_duplicate, exclude_id=entry.id)
-    exchange_rate = get_rate(db, data.currency)
+    exchange_rate = entry.exchange_rate
+    if data.date != entry.date or data.currency != entry.currency:
+        exchange_rate = get_rate_for_date(db, data.currency, data.date)
 
     entry.date = data.date
     entry.mileage_km = data.mileage_km

@@ -28,7 +28,7 @@ class FuelEntry(FuelEntryBase, table=True):
     )
 
     id: int | None = Field(default=None, primary_key=True)
-    exchange_rate: float = 1.0  # rate_to_czk snapshot at entry time
+    exchange_rate: float = 1.0  # rate_to_czk snapshot for the entry's date
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 

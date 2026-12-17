@@ -1,15 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useQuery } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { type DefaultValues, type FieldErrors, type Resolver, useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { currencyApi } from '../../api/currency'
 import { Button } from '../../components/ui/Button'
 import { dateInputClass, Field, inputClass } from '../../components/ui/Field'
 import { confirmDialog } from '../../lib/confirmBus'
 import { CURRENCIES, CURRENCY_CODES, CURRENCY_LABELS } from '../../lib/currencies'
 import { todayIso } from '../../lib/dates'
 import { SERVICE_TYPE_VALUES, SERVICE_TYPES } from '../../lib/serviceTypes'
+import { type SavedRate, useExchangeRate } from '../../lib/useExchangeRate'
 
 const emptyToUndefined = (val: unknown) => (val === '' ? undefined : val)
 
@@ -81,12 +80,15 @@ export function MaintenanceForm({
   onSubmit,
   isSubmitting,
   defaultValues,
+  savedRate,
   submitLabel,
   onCancel,
 }: {
   onSubmit: (values: MaintenanceFormValues, options: { draft: boolean }) => Promise<unknown>
   isSubmitting: boolean
   defaultValues?: MaintenanceFormInput
+  /** The edited entry, for the rate it was saved with. */
+  savedRate?: SavedRate
   submitLabel?: string
   onCancel?: () => void
 }) {
@@ -122,8 +124,7 @@ export function MaintenanceForm({
   })
 
   const currency = watch('currency')
-  const { data: rates } = useQuery({ queryKey: ['currency-rates'], queryFn: currencyApi.list })
-  const currentRate = rates?.find((r) => r.currency === currency)?.rate_to_czk
+  const exchangeRate = useExchangeRate(currency, watch('date'), savedRate)
 
   // The form is busy from submit through validation, the request and any confirm dialog.
   const busy = isSubmitting || isFormSubmitting
@@ -194,7 +195,7 @@ export function MaintenanceForm({
           <input
             type="number"
             className={`${inputClass} opacity-60`}
-            value={currentRate ?? ''}
+            value={exchangeRate ?? ''}
             disabled
             readOnly
           />

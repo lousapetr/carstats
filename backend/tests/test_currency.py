@@ -4,7 +4,7 @@ from datetime import timedelta
 from app.currency.cnb_client import parse_rates
 from app.currency.models import Currency
 
-CNB_SAMPLE = """05.09.2026 #172
+CNB_SAMPLE = """05 Sep 2026 #172
 Country|Currency|Amount|Code|Rate
 EMU|euro|1|EUR|25.185
 Hungary|forint|100|HUF|6.234
@@ -30,13 +30,13 @@ def test_list_currency_rates_fetches_from_cnb(client):
     currencies = {r["currency"] for r in rates}
     assert currencies == {"EUR", "PLN", "HUF", "GBP", "CHF", "SEK", "NOK", "DKK", "RON"}
     eur = next(r for r in rates if r["currency"] == "EUR")
-    assert eur["rate_to_czk"] == 25.0  # from conftest's stubbed CNB_SAMPLE_TEXT
+    assert eur["rate_to_czk"] == 25.0  # from conftest's stubbed CNB_SAMPLE_ROWS
 
 
 def test_currency_rates_fetched_at_most_once_per_day(client, monkeypatch):
     calls = 0
 
-    def fake_fetch() -> str:
+    def fake_fetch(day=None) -> str:
         nonlocal calls
         calls += 1
         return CNB_SAMPLE
@@ -51,7 +51,7 @@ def test_currency_rates_fetched_at_most_once_per_day(client, monkeypatch):
 def test_currency_rates_fall_back_to_seeded_defaults_when_cnb_unreachable(
     client, monkeypatch, caplog
 ):
-    def fake_fetch() -> str:
+    def fake_fetch(day=None) -> str:
         raise ConnectionError("network down")
 
     monkeypatch.setattr("app.currency.cnb_client.fetch_daily_text", fake_fetch)
@@ -67,7 +67,7 @@ def test_currency_rates_fall_back_to_seeded_defaults_when_cnb_unreachable(
 def test_unparseable_cnb_response_falls_back_and_logs(client, monkeypatch, caplog):
     monkeypatch.setattr(
         "app.currency.cnb_client.fetch_daily_text",
-        lambda: "05.09.2026 #172\nCountry|Currency|Amount|Code|Rate\nunexpected format\n",
+        lambda day=None: "05 Sep 2026 #172\nCountry|Currency|Amount|Code|Rate\nunexpected format\n",
     )
 
     with caplog.at_level(logging.WARNING, logger="app.currency.service"):
@@ -97,7 +97,7 @@ def test_parse_rates_skips_malformed_rows():
 
 
 def test_parse_rates_returns_empty_for_an_entirely_malformed_feed():
-    assert parse_rates("05.09.2026 #172\nCountry|Currency|Amount|Code|Rate\nnonsense\n") == {}
+    assert parse_rates("05 Sep 2026 #172\nCountry|Currency|Amount|Code|Rate\nnonsense\n") == {}
 
 
 def test_zero_amount_in_the_feed_does_not_break_entry_creation(client, monkeypatch):
@@ -105,7 +105,7 @@ def test_zero_amount_in_the_feed_does_not_break_entry_creation(client, monkeypat
     except tuple and 500 the request (issue #7)."""
     monkeypatch.setattr(
         "app.currency.cnb_client.fetch_daily_text",
-        lambda: CNB_SAMPLE.replace("EMU|euro|1|EUR|25.185", "EMU|euro|0|EUR|25.185"),
+        lambda day=None: CNB_SAMPLE.replace("EMU|euro|1|EUR|25.185", "EMU|euro|0|EUR|25.185"),
     )
 
     response = client.post(
@@ -129,13 +129,13 @@ def test_failed_fetch_does_not_pin_seeded_defaults_for_the_rest_of_the_day(clien
     monkeypatch.setattr("app.currency.service.FETCH_RETRY_AFTER", timedelta(0))
     monkeypatch.setattr(
         "app.currency.cnb_client.fetch_daily_text",
-        lambda: (_ for _ in ()).throw(ConnectionError("network down")),
+        lambda day=None: (_ for _ in ()).throw(ConnectionError("network down")),
     )
 
     first = client.get("/api/currency-rates").json()
     assert next(r for r in first if r["currency"] == "EUR")["rate_to_czk"] == 25.20
 
-    monkeypatch.setattr("app.currency.cnb_client.fetch_daily_text", lambda: CNB_SAMPLE)
+    monkeypatch.setattr("app.currency.cnb_client.fetch_daily_text", lambda day=None: CNB_SAMPLE)
 
     second = client.get("/api/currency-rates").json()
     assert next(r for r in second if r["currency"] == "EUR")["rate_to_czk"] == 25.185
@@ -144,7 +144,7 @@ def test_failed_fetch_does_not_pin_seeded_defaults_for_the_rest_of_the_day(clien
 def test_failed_fetch_backs_off_before_retrying(client, monkeypatch):
     calls = 0
 
-    def failing_fetch() -> str:
+    def failing_fetch(day=None) -> str:
         nonlocal calls
         calls += 1
         raise ConnectionError("network down")

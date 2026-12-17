@@ -162,6 +162,7 @@ export function MaintenanceLogPage() {
             defaultValues={
               editingEntry ? toFormValues(editingEntry) : link ? linkPrefill(link) : undefined
             }
+            savedRate={editingEntry ?? undefined}
             submitLabel={
               editingEntry ? (editingEntry.is_draft ? 'Dokončit' : 'Uložit změny') : undefined
             }

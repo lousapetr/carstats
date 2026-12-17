@@ -316,8 +316,16 @@ sudo dnf-automatic --no-installupdates  # dry run: downloads, installs nothing
 
 ### Exchange rates
 
-Currency exchange rates are fetched automatically from the Czech National
-Bank's daily fixing (already CZK-denominated) the first time any non-CZK
-currency is needed each day, then cached for the rest of the day — no cron
-job or manual upkeep needed. See `app/currency/service.py::_ensure_rates_fresh`
-and `app/currency/cnb_client.py`.
+Exchange rates come automatically from the Czech National Bank's daily fixing
+(already CZK-denominated) – no cron job or manual upkeep needed. Each entry is
+saved with the fixing valid on its own date; fetched fixings are cached in the
+database for good. See `app/currency/service.py` and `app/currency/cnb_client.py`.
+
+To reset the stored rates of all dated foreign-currency entries to the fixing of
+their date (back up first, see `backup.sh`; entries whose fixing can't be fetched
+are skipped and reported, so it is safe to re-run):
+
+```bash
+docker compose exec app uv run python -m app.currency.recalculate_rates          # list the changes
+docker compose exec app uv run python -m app.currency.recalculate_rates --apply  # save them
+```
