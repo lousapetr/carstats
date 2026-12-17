@@ -1,6 +1,6 @@
 import { type FormEvent, type KeyboardEvent, useRef, useState } from 'react'
-import { Button } from '../../components/ui/Button'
-import { dateInputClass, Field } from '../../components/ui/Field'
+import { Button } from './Button'
+import { dateInputClass, Field } from './Field'
 import { todayIso } from '../../lib/dates'
 import { periodLabel, rangeBounds, rangePeriod, yearPeriod } from '../../lib/periods'
 import type { Period } from '../../types'

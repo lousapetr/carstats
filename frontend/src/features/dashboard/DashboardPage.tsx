@@ -1,10 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { dashboardApi } from '../../api/dashboard'
 import { Card } from '../../components/ui/Card'
 import { ErrorState } from '../../components/ui/ErrorState'
 import { LoadingState } from '../../components/ui/LoadingState'
+import { PeriodSelector } from '../../components/ui/PeriodSelector'
 import { StatTile } from '../../components/ui/StatTile'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import {
@@ -17,13 +18,8 @@ import {
   formatPricePerLiter,
   pluralize,
 } from '../../lib/format'
-import {
-  DEFAULT_PERIOD,
-  parsePeriod,
-  periodLabel,
-  previousPeriodLabel,
-} from '../../lib/periods'
-import type { Period } from '../../types'
+import { periodLabel, previousPeriodLabel } from '../../lib/periods'
+import { usePeriodParam } from '../../lib/useLogFilters'
 import { ActivityList } from './ActivityList'
 import { CostBreakdownChart } from './CostBreakdownChart'
 import { Delta } from './Delta'
@@ -31,7 +27,6 @@ import { DraftsCard } from './DraftsCard'
 import { FirstRunCard } from './FirstRunCard'
 import { ConsumptionTrendChart, PricePerLiterChart } from './FuelTrendChart'
 import { MonthlyCostChart } from './MonthlyCostChart'
-import { PeriodSelector } from './PeriodSelector'
 
 function ChartCard({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -43,8 +38,7 @@ function ChartCard({ title, children }: { title: string; children: ReactNode }) 
 }
 
 export function DashboardPage() {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const period = parsePeriod(searchParams.get('period'))
+  const [period, selectPeriod] = usePeriodParam()
 
   const {
     data: dashboard,
@@ -56,14 +50,6 @@ export function DashboardPage() {
     queryFn: () => dashboardApi.get(period),
     placeholderData: keepPreviousData,
   })
-
-  function selectPeriod(next: Period) {
-    setSearchParams((params) => {
-      if (next === DEFAULT_PERIOD) params.delete('period')
-      else params.set('period', next)
-      return params
-    })
-  }
 
   if (isPending) return <LoadingState />
   // A failed background refetch keeps showing the last good data; only a
