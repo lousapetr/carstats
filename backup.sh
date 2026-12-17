@@ -12,6 +12,7 @@ cd "$(dirname "$0")"
 
 # Separates runs in the appended cron log.
 echo
+echo "timestamp: " $(date +"%Y-%m-%d %H:%M:%S")
 
 # Read one key from .env without sourcing it, so secrets in there are never
 # evaluated by the shell.
