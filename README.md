@@ -197,9 +197,9 @@ journalctl CONTAINER_NAME=carstats-app-1 --since '7 days ago'  # across deploys
 journalctl CONTAINER_NAME=carstats-cloudflared-1 -n 100
 ```
 
-`recent_errors.sh` prints the app's latest warnings and errors (last 7 days by
-default, or e.g. `./recent_errors.sh '30 days ago'`), and nothing when there are
-none. To see them at every SSH login, add it on the VM once (adjust the path):
+`recent_errors.sh` prints the app's latest warnings and errors (last 30 days by
+default, or e.g. `./recent_errors.sh '7 days ago'`), or a green check when there
+are none. To see them at every SSH login, add it on the VM once (adjust the path):
 
 ```bash
 echo '~/carstats/recent_errors.sh' >> ~/.bash_profile
