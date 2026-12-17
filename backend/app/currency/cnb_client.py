@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import date, datetime
 
-import httpx
+import httpx2
 
 from app.currency.models import Currency
 
@@ -22,7 +22,7 @@ def fetch_daily_text(day: date | None = None) -> str:
     """The fixing valid on `day` (the latest one by default). For a weekend, a holiday or a
     day not fixed yet, ČNB answers with the last fixing before it."""
     params = {"date": f"{day:%d.%m.%Y}"} if day is not None else None
-    response = httpx.get(CNB_DAILY_RATES_URL, params=params, timeout=10.0)
+    response = httpx2.get(CNB_DAILY_RATES_URL, params=params, timeout=10.0)
     _ = response.raise_for_status()
     return response.text
 
