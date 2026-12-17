@@ -32,6 +32,10 @@ RUN uv sync --locked --no-dev
 
 COPY --from=frontend-build /app/frontend/dist /app/frontend/dist
 
+# `uv run` uses the environment built above as is; by default it would sync it
+# on start, dev dependencies included.
+ENV UV_NO_SYNC=1
+
 ENV CARSTATS_FRONTEND_DIST_DIR=/app/frontend/dist \
     CARSTATS_DATABASE_URL=sqlite:////app/data/carstats.db \
     CARSTATS_UPLOADS_DIR=/app/data/uploads \
