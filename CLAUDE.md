@@ -306,6 +306,14 @@ wrap the submit in `lib/submitConfirmingDuplicate.ts`, which on a 409 asks "… 
 `?force=true`). A cancel rethrows, so the form keeps its input. The forms also treat react-hook-form's
 `isSubmitting` as busy, which covers the async-validation window before the mutation's `isPending`.
 
+The fuel and service logs filter on the client (`lib/useLogFilters.ts`): consumption comes from the
+whole history, so a server-side filter would understate the first interval in a period. The state lives only
+in the URL (`period`, as on the dashboard, and the service log's comma-separated `type`); unknown values are
+dropped. Writes go through one `setSearchParams` call carrying `location.state` (the maintenance page's
+pending `linkCompletion` lives there), replacing the history entry when state is present. Drafts are never
+filtered and counts cover completed entries only. `periodWindow()` in `lib/periods.ts` mirrors
+`dashboard/periods.py::parse_period` and must change together with it.
+
 Failed *reads* don't toast: each page renders `components/ui/LoadingState` /
 `ErrorState` (with a retry button calling `refetch`) off the query's `isPending` /
 `isError` — use `isPending`, not `isLoading`, or a failed query shows "Načítám…" forever.
@@ -317,6 +325,13 @@ once it resolves, so a rejected entry stays on screen to be corrected — don't 
 `mutate` + an unconditional `reset()`.
 
 ### Tests
+
+Write tests first: for every feature or bug fix, add the test cases (`backend/tests/` for the API,
+`e2e/tests/` for the UI), run them and confirm they fail because the behaviour is missing – not on a
+setup or import error – then implement until they pass. A UI test that stops at the first missing
+element proves nothing about its later checks, so break each covered behaviour temporarily and
+confirm its check fails. Tests guarding behaviour that already works (e.g. before a refactor) should
+pass both before and after. Report the failing and the passing run.
 
 `backend/tests/conftest.py` gives each test a fresh temp-file SQLite DB via the `client`
 (authenticated) and `anon_client` (unauthenticated, for 401 checks) fixtures — tests never

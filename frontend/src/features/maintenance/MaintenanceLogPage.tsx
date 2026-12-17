@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { maintenanceApi } from '../../api/maintenance'
 import { completionsApi } from '../../api/reminders'
@@ -7,14 +7,23 @@ import { ActionMenu } from '../../components/ui/ActionMenu'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { ErrorState } from '../../components/ui/ErrorState'
+import { FilterSummary } from '../../components/ui/FilterSummary'
 import { LoadingState } from '../../components/ui/LoadingState'
+import { MultiSelect } from '../../components/ui/MultiSelect'
+import { PeriodSelector } from '../../components/ui/PeriodSelector'
 import { confirmDialog } from '../../lib/confirmBus'
-import { formatDate } from '../../lib/dates'
+import { formatDate, todayIso } from '../../lib/dates'
 import { formatCzk, formatKm, formatMoney } from '../../lib/format'
-import { SERVICE_TYPE_LABELS } from '../../lib/serviceTypes'
+import { DEFAULT_PERIOD, entryYears, inWindow, periodWindow } from '../../lib/periods'
+import { SERVICE_TYPE_LABELS, SERVICE_TYPES } from '../../lib/serviceTypes'
 import { submitConfirmingDuplicate } from '../../lib/submitConfirmingDuplicate'
 import { scrollIntoView } from '../../lib/scrollIntoView'
 import { useEditParam } from '../../lib/useEditParam'
+import {
+  useClearLogFilters,
+  usePeriodParam,
+  useServiceTypesParam,
+} from '../../lib/useLogFilters'
 import type { ServiceEntry, ServiceEntryInput } from '../../types'
 import { AttachmentUploader } from '../attachments/AttachmentUploader'
 import type { LinkCompletionState } from '../reminders/linkCompletion'
@@ -69,6 +78,30 @@ export function MaintenanceLogPage() {
   }
 
   useEditParam(entriesQuery, startEditing)
+
+  const [period, setPeriod] = usePeriodParam()
+  const [types, setTypes] = useServiceTypesParam()
+  const clearFilters = useClearLogFilters()
+  const today = todayIso()
+  const dateWindow = useMemo(() => periodWindow(period, today), [period, today])
+  // Drafts are never filtered; counts cover completed entries only. Category counts
+  // ignore the category filter so unselected categories don't read 0.
+  const { visible, completedCount, shownCount, years, typeCounts } = useMemo(() => {
+    const all = entries ?? []
+    const completed = all.filter((e) => !e.is_draft)
+    const inPeriod = completed.filter((e) => e.date !== null && inWindow(e.date, dateWindow))
+    const typeCounts = new Map<string, number>()
+    for (const e of inPeriod) typeCounts.set(e.type, (typeCounts.get(e.type) ?? 0) + 1)
+    const shown = new Set(inPeriod.filter((e) => types.size === 0 || types.has(e.type)))
+    return {
+      visible: all.filter((e) => e.is_draft || shown.has(e)),
+      completedCount: completed.length,
+      shownCount: shown.size,
+      years: entryYears(completed),
+      typeCounts,
+    }
+  }, [entries, dateWindow, types])
+  const filterActive = period !== DEFAULT_PERIOD || types.size > 0
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['service-entries'] })
@@ -185,8 +218,32 @@ export function MaintenanceLogPage() {
         <ErrorState message="Servisní záznamy se nepodařilo načíst." onRetry={() => void refetch()} />
       )}
 
+      {completedCount > 0 && (
+        <>
+          <div className="flex flex-col gap-2">
+            <PeriodSelector value={period} years={years} bounds={dateWindow} onChange={setPeriod} />
+            <div>
+              <MultiSelect
+                label="Kategorie"
+                options={SERVICE_TYPES.map(({ value, label }) => ({
+                  value,
+                  label,
+                  count: typeCounts.get(value) ?? 0,
+                }))}
+                value={types}
+                onChange={setTypes}
+                allLabel="Všechny kategorie"
+              />
+            </div>
+          </div>
+          {filterActive && (
+            <FilterSummary shown={shownCount} total={completedCount} onClear={clearFilters} />
+          )}
+        </>
+      )}
+
       <div className="flex flex-col gap-2">
-        {entries?.map((entry) => (
+        {visible.map((entry) => (
           <Card key={entry.id}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">

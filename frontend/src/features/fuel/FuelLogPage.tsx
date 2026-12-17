@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { fuelApi } from '../../api/fuel'
 import { ActionMenu } from '../../components/ui/ActionMenu'
 import { Card } from '../../components/ui/Card'
 import { ErrorState } from '../../components/ui/ErrorState'
+import { FilterSummary } from '../../components/ui/FilterSummary'
 import { LoadingState } from '../../components/ui/LoadingState'
+import { PeriodSelector } from '../../components/ui/PeriodSelector'
 import { confirmDialog } from '../../lib/confirmBus'
-import { formatDate } from '../../lib/dates'
+import { formatDate, todayIso } from '../../lib/dates'
 import {
   formatConsumption,
   formatCzk,
@@ -15,9 +17,11 @@ import {
   formatMoney,
   formatMoneyPerLiter,
 } from '../../lib/format'
+import { DEFAULT_PERIOD, entryYears, inWindow, periodWindow } from '../../lib/periods'
 import { submitConfirmingDuplicate } from '../../lib/submitConfirmingDuplicate'
 import { scrollIntoView } from '../../lib/scrollIntoView'
 import { useEditParam } from '../../lib/useEditParam'
+import { useClearLogFilters, usePeriodParam } from '../../lib/useLogFilters'
 import type { FuelEntry, FuelEntryInput } from '../../types'
 import { FuelForm } from './FuelForm'
 
@@ -49,6 +53,24 @@ export function FuelLogPage() {
   }
 
   useEditParam(entriesQuery, startEditing)
+
+  const [period, setPeriod] = usePeriodParam()
+  const clearFilters = useClearLogFilters()
+  const today = todayIso()
+  const dateWindow = useMemo(() => periodWindow(period, today), [period, today])
+  // Drafts are never filtered; counts cover completed entries only.
+  const { visible, completedCount, shownCount, years } = useMemo(() => {
+    const all = entries ?? []
+    const visible = all.filter((e) => e.is_draft || (e.date !== null && inWindow(e.date, dateWindow)))
+    const completed = all.filter((e) => !e.is_draft)
+    return {
+      visible,
+      completedCount: completed.length,
+      shownCount: visible.filter((e) => !e.is_draft).length,
+      years: entryYears(completed),
+    }
+  }, [entries, dateWindow])
+  const filterActive = period !== DEFAULT_PERIOD
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['fuel-entries'] })
@@ -128,8 +150,17 @@ export function FuelLogPage() {
         <ErrorState message="Tankování se nepodařilo načíst." onRetry={() => void refetch()} />
       )}
 
+      {completedCount > 0 && (
+        <>
+          <PeriodSelector value={period} years={years} bounds={dateWindow} onChange={setPeriod} />
+          {filterActive && (
+            <FilterSummary shown={shownCount} total={completedCount} onClear={clearFilters} />
+          )}
+        </>
+      )}
+
       <div className="flex flex-col gap-2">
-        {entries?.map((entry) => (
+        {visible.map((entry) => (
           <Card key={entry.id} className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="text-sm font-medium text-gray-900 dark:text-gray-100">

@@ -1,4 +1,4 @@
-// Dashboard cost breakdown: a zero-cost category still shows and filters.
+// Dashboard: a zero-cost category still shows and filters; the period lives in the URL.
 import { api, check, run, sleep } from '../lib.mjs'
 
 await api('/api/fuel-entries', {
@@ -45,4 +45,21 @@ await run(async (page, h) => {
   check(rows.length === 1 && rows[0].includes('Roční známka'), 'its details list its entry')
   check(rows[0]?.includes('–') ?? false, 'the cost-less entry shows a dash')
   await h.shot('cost-breakdown')
+
+  const selected = () =>
+    page.$eval('[role="radio"][aria-checked="true"]', (e) => e.getAttribute('aria-label'))
+  const period = () => page.evaluate(() => new URLSearchParams(location.search).get('period'))
+  const pick = async (label) => {
+    await (await page.waitForSelector(`button[role="radio"][aria-label="${label}"]`)).click()
+    await sleep(400)
+  }
+  await pick('2026')
+  check((await period()) === 'year:2026', 'picking a period writes it to the URL')
+  await page.reload({ waitUntil: 'networkidle0' })
+  check((await selected()) === '2026', 'reload restores the period from the URL')
+  await pick('Vše')
+  check((await page.evaluate(() => location.search)) === '', 'the default period is left out of the URL')
+  await page.evaluate(() => history.back())
+  await sleep(400)
+  check((await selected()) === '2026', 'Back restores the previous period')
 })
