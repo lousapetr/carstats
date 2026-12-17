@@ -1,4 +1,4 @@
-import { type FocusEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
+import { type FocusEvent, useEffect, useId, useRef, useState } from 'react'
 import { pluralize } from '../../lib/format'
 
 export interface MultiSelectOption<T extends string> {
@@ -31,15 +31,19 @@ export function MultiSelect<T extends string>({
     const onPointerDown = (e: PointerEvent) => {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
     }
+    // On the document, because focus may be on <body> while the popover is open.
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      buttonRef.current?.focus()
+    }
     document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
   }, [open])
-
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || !open) return
-    setOpen(false)
-    buttonRef.current?.focus()
-  }
 
   // Clicking a label blurs to null, so only a move to another element closes.
   const onBlur = (e: FocusEvent) => {
@@ -62,7 +66,7 @@ export function MultiSelect<T extends string>({
         : pluralize(selected.length, 'kategorie', 'kategorie', 'kategorií')
 
   return (
-    <div ref={rootRef} className="relative inline-block max-w-full" onKeyDown={onKeyDown} onBlur={onBlur}>
+    <div ref={rootRef} className="relative inline-block max-w-full" onBlur={onBlur}>
       <button
         ref={buttonRef}
         type="button"
@@ -89,7 +93,11 @@ export function MultiSelect<T extends string>({
           {options.map((option) => (
             <label
               key={option.value}
-              className="flex cursor-pointer items-center gap-2 px-4 py-2 text-sm text-gray-900 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-gray-800"
+              className={`flex cursor-pointer items-center gap-2 px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-800 ${
+                option.count === 0
+                  ? 'text-gray-400 dark:text-gray-500'
+                  : 'text-gray-900 dark:text-gray-100'
+              }`}
             >
               <input
                 type="checkbox"
@@ -97,7 +105,7 @@ export function MultiSelect<T extends string>({
                 onChange={() => toggle(option.value)}
               />
               <span>{option.label}</span>
-              <span className={option.count === 0 ? 'text-gray-300 dark:text-gray-600' : 'text-gray-500 dark:text-gray-400'}>
+              <span className={option.count === 0 ? undefined : 'text-gray-500 dark:text-gray-400'}>
                 ({option.count})
               </span>
             </label>

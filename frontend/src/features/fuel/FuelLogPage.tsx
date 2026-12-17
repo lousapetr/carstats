@@ -56,7 +56,8 @@ export function FuelLogPage() {
 
   const [period, setPeriod] = usePeriodParam()
   const clearFilters = useClearLogFilters()
-  const dateWindow = useMemo(() => periodWindow(period, todayIso()), [period])
+  const today = todayIso()
+  const dateWindow = useMemo(() => periodWindow(period, today), [period, today])
   // Drafts are never filtered; counts cover completed entries only.
   const { visible, completedCount, shownCount, years } = useMemo(() => {
     const all = entries ?? []

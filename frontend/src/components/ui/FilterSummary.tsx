@@ -1,5 +1,3 @@
-import { pluralize } from '../../lib/format'
-
 /** Result line of an active log filter, or the no-match message when `shown` is 0.
  *  `total` and `shown` count completed entries only. */
 export function FilterSummary({
@@ -16,7 +14,7 @@ export function FilterSummary({
       <span>
         {shown === 0
           ? 'Filtru neodpovídá žádný záznam.'
-          : `Zobrazeno ${shown} z ${pluralize(total, 'záznam', 'záznamy', 'záznamů')}`}
+          : `Zobrazeno ${shown} z ${total} ${total === 1 ? 'záznamu' : 'záznamů'}`}
       </span>
       <button
         type="button"

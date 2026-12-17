@@ -82,7 +82,8 @@ export function MaintenanceLogPage() {
   const [period, setPeriod] = usePeriodParam()
   const [types, setTypes] = useServiceTypesParam()
   const clearFilters = useClearLogFilters()
-  const dateWindow = useMemo(() => periodWindow(period, todayIso()), [period])
+  const today = todayIso()
+  const dateWindow = useMemo(() => periodWindow(period, today), [period, today])
   // Drafts are never filtered; counts cover completed entries only. Category counts
   // ignore the category filter so unselected categories don't read 0.
   const { visible, completedCount, shownCount, years, typeCounts } = useMemo(() => {
