@@ -302,6 +302,14 @@ wrap the submit in `lib/submitConfirmingDuplicate.ts`, which on a 409 asks "… 
 `?force=true`). A cancel rethrows, so the form keeps its input. The forms also treat react-hook-form's
 `isSubmitting` as busy, which covers the async-validation window before the mutation's `isPending`.
 
+The fuel and service logs filter on the client (`lib/useLogFilters.ts`): consumption comes from the
+whole history, so a server-side filter would understate the first interval in a period. The state lives only
+in the URL (`period`, as on the dashboard, and the service log's comma-separated `type`); unknown values are
+dropped. Writes go through one `setSearchParams` call carrying `location.state` (the maintenance page's
+pending `linkCompletion` lives there), replacing the history entry when state is present. Drafts are never
+filtered and counts cover completed entries only. `periodWindow()` in `lib/periods.ts` mirrors
+`dashboard/periods.py::parse_period` and must change together with it.
+
 Failed *reads* don't toast: each page renders `components/ui/LoadingState` /
 `ErrorState` (with a retry button calling `refetch`) off the query's `isPending` /
 `isError` — use `isPending`, not `isLoading`, or a failed query shows "Načítám…" forever.
