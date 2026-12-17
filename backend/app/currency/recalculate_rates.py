@@ -13,6 +13,7 @@ from sqlmodel import Session, col, select
 # Imported for table registration: serviceentry is referenced by the other tables.
 from app.attachments import models as _attachments_models  # noqa: F401  # pyright: ignore[reportUnusedImport]
 from app.core.database import engine
+from app.core.required import required
 from app.currency.models import Currency
 from app.currency.service import get_fixing_rates
 from app.fuel.models import FuelEntry
@@ -30,9 +31,9 @@ def recalculate(db: Session, *, apply: bool) -> tuple[int, int]:
             .order_by(col(model.date), col(model.id))
         ).all()
         for entry in entries:
-            assert entry.date is not None
-            label = f"{model.__name__} {entry.id} ({entry.date}, {entry.currency})"
-            rate = get_fixing_rates(db, entry.date).get(entry.currency)
+            entry_date = required(entry.date, "date")
+            label = f"{model.__name__} {entry.id} ({entry_date}, {entry.currency})"
+            rate = get_fixing_rates(db, entry_date).get(entry.currency)
             if rate is None:
                 skipped += 1
                 print(f"{label}: no fixing available, skipped")

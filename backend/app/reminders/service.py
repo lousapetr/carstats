@@ -8,6 +8,7 @@ from app.attachments.models import Attachment, AttachmentRead
 from app.car.service import get_or_create_profile
 from app.core.duplicates import DuplicateEntryError, normalize_text
 from app.core.errors import UserInputError
+from app.core.required import required
 from app.maintenance.models import ServiceEntry
 from app.reminders.models import (
     LinkedServiceEntry,
@@ -54,9 +55,8 @@ _STATUS_RANK = {"overdue": 0, "due_soon": 1, "ok": 2}
 
 
 def _to_read(reminder: Reminder, current_mileage_km: float, today: date) -> ReminderRead:
-    assert reminder.id is not None
     return ReminderRead(
-        id=reminder.id,
+        id=required(reminder.id, "id"),
         title=reminder.title,
         notes=reminder.notes,
         due_date=reminder.due_date,
@@ -125,13 +125,12 @@ def _completion_reads(
 
     reads: list[ReminderCompletionRead] = []
     for completion in completions:
-        assert completion.id is not None
+        completion_id = required(completion.id, "id")
         entry = entries.get(completion.service_entry_id) if completion.service_entry_id else None
         linked = None
         if entry is not None:
-            assert entry.id is not None
             linked = LinkedServiceEntry(
-                id=entry.id,
+                id=required(entry.id, "id"),
                 date=entry.date,
                 type=entry.type,
                 description=entry.description,
@@ -142,26 +141,26 @@ def _completion_reads(
             )
         reads.append(
             ReminderCompletionRead(
-                id=completion.id,
+                id=completion_id,
                 reminder_id=completion.reminder_id,
                 date=completion.date,
                 mileage_km=completion.mileage_km,
                 note=completion.note,
                 service_entry_id=completion.service_entry_id,
                 service_entry=linked,
-                attachments=_attachment_reads(attachments[completion.id]),
+                attachments=_attachment_reads(attachments[completion_id]),
             )
         )
     return reads
 
 
 def get_reminder_detail(db: Session, reminder: Reminder) -> ReminderDetail:
-    assert reminder.id is not None
+    reminder_id = required(reminder.id, "id")
     base = _to_read(reminder, get_or_create_profile(db).current_mileage_km, date.today())
-    attachments = db.exec(select(Attachment).where(Attachment.reminder_id == reminder.id)).all()
+    attachments = db.exec(select(Attachment).where(Attachment.reminder_id == reminder_id)).all()
     completions = db.exec(
         select(ReminderCompletion)
-        .where(ReminderCompletion.reminder_id == reminder.id)
+        .where(ReminderCompletion.reminder_id == reminder_id)
         .order_by(col(ReminderCompletion.date).desc(), col(ReminderCompletion.id).desc())
     ).all()
     return ReminderDetail(
@@ -266,7 +265,7 @@ def complete_reminder(
     The next due date / km is always today / the current mileage plus the interval,
     whatever the old due values were; the completion's own date and km are history only.
     """
-    assert reminder.id is not None
+    reminder_id = required(reminder.id, "id")
     if reminder.completed_at is not None:
         raise UserInputError("Připomínka už je hotová.")
     data = data or ReminderCompletionCreate()
@@ -274,7 +273,7 @@ def complete_reminder(
     _check_completion_date(completion_date)
 
     completion = ReminderCompletion(
-        reminder_id=reminder.id,
+        reminder_id=reminder_id,
         date=completion_date,
         mileage_km=data.mileage_km,
         note=data.note,
@@ -346,8 +345,7 @@ def link_completion(
 
 
 def delete_completion(db: Session, completion: ReminderCompletion) -> None:
-    assert completion.id is not None
-    completion_id = completion.id
+    completion_id = required(completion.id, "id")
     # The FK cascade removes the attachment rows; the files go after the commit.
     db.delete(completion)
     db.commit()
@@ -355,8 +353,7 @@ def delete_completion(db: Session, completion: ReminderCompletion) -> None:
 
 
 def delete_reminder(db: Session, reminder: Reminder) -> None:
-    assert reminder.id is not None
-    reminder_id = reminder.id
+    reminder_id = required(reminder.id, "id")
     completion_ids = list(
         db.exec(
             select(ReminderCompletion.id).where(ReminderCompletion.reminder_id == reminder_id)

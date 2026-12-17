@@ -37,13 +37,13 @@ def _year(period: str) -> int:
     return int(period.removeprefix("year:"))
 
 
-def _range(period: str) -> DateWindow:
+def _range(period: str) -> tuple[date, date]:
     """Raises ValueError for a date that doesn't exist or a start after the end —
     things the pattern alone can't rule out."""
     start, end = (date.fromisoformat(part) for part in period.removeprefix("range:").split(".."))
     if start > end:
         raise ValueError(f"Range starts after it ends: {period}")
-    return DateWindow(start, end)
+    return start, end
 
 
 def parse_period(period: str, today: date) -> DateWindow:
@@ -58,7 +58,7 @@ def parse_period(period: str, today: date) -> DateWindow:
         year = _year(period)
         return DateWindow(date(year, 1, 1), date(year, 12, 31))
     if period.startswith("range:"):
-        return _range(period)
+        return DateWindow(*_range(period))
     raise ValueError(f"Unknown period: {period}")
 
 
@@ -79,8 +79,7 @@ def previous_window(period: str, today: date) -> DateWindow | None:
         return DateWindow(date(year, 1, 1), date(year, 12, 31))
     if period.startswith("range:"):
         # The same number of days, ending the day before the range starts.
-        current = _range(period)
-        assert current.start is not None and current.end is not None
-        length = current.end - current.start + timedelta(days=1)
-        return DateWindow(current.start - length, current.start - timedelta(days=1))
+        start, end = _range(period)
+        length = end - start + timedelta(days=1)
+        return DateWindow(start - length, start - timedelta(days=1))
     raise ValueError(f"Unknown period: {period}")

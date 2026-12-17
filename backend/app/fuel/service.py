@@ -9,6 +9,7 @@ from app.car.service import (
     validate_mileage_consistency,
 )
 from app.core.duplicates import DuplicateEntryError, czech_date
+from app.core.required import required
 from app.currency.service import get_rate_for_date
 from app.fuel.models import FuelEntry, FuelEntryCreate, FuelEntryRead
 
@@ -19,9 +20,8 @@ def _to_read(entry: FuelEntry, consumption_l_per_100km: float | None) -> FuelEnt
         if entry.liters is not None and entry.price_per_liter is not None
         else None
     )
-    assert entry.id is not None
     return FuelEntryRead(
-        id=entry.id,
+        id=required(entry.id, "id"),
         date=entry.date,
         mileage_km=entry.mileage_km,
         liters=entry.liters,
@@ -67,8 +67,7 @@ class FullToFullInterval:
 
 
 def _mileage(entry: FuelEntry) -> float:
-    assert entry.mileage_km is not None
-    return entry.mileage_km
+    return required(entry.mileage_km, "mileage_km")
 
 
 def full_to_full_intervals(entries: Sequence[FuelEntry]) -> list[FullToFullInterval]:
@@ -86,16 +85,15 @@ def full_to_full_intervals(entries: Sequence[FuelEntry]) -> list[FullToFullInter
     last_full: FuelEntry | None = None
     running_liters = 0.0
     for entry in sorted(entries, key=_mileage):
-        assert entry.id is not None and entry.liters is not None and entry.date is not None
-        running_liters += entry.liters
+        running_liters += required(entry.liters, "liters")
         if not entry.full_tank:
             continue
         distance = _mileage(entry) - _mileage(last_full) if last_full else 0.0
         if last_full is not None and distance > 0:
             intervals.append(
                 FullToFullInterval(
-                    closing_entry_id=entry.id,
-                    date=entry.date,
+                    closing_entry_id=required(entry.id, "id"),
+                    date=required(entry.date, "date"),
                     liters=running_liters,
                     distance_km=distance,
                 )
@@ -111,8 +109,7 @@ def _compute_consumptions(entries: Sequence[FuelEntry]) -> dict[int, float | Non
     """
     consumptions: dict[int, float | None] = {}
     for entry in entries:
-        assert entry.id is not None
-        consumptions[entry.id] = None
+        consumptions[required(entry.id, "id")] = None
     for interval in full_to_full_intervals(entries):
         consumptions[interval.closing_entry_id] = interval.consumption_l_per_100km
     return consumptions
@@ -128,9 +125,9 @@ def _entries_oldest_first(db: Session) -> Sequence[FuelEntry]:
 
 
 def _consumption_for_entry(db: Session, entry: FuelEntry) -> float | None:
-    assert entry.id is not None
+    entry_id = required(entry.id, "id")
     entries = _entries_oldest_first(db)
-    return _compute_consumptions(entries).get(entry.id)
+    return _compute_consumptions(entries).get(entry_id)
 
 
 def _ensure_not_duplicate(
@@ -155,10 +152,11 @@ def _validate_complete(
     """Duplicate and mileage checks for a non-draft save; a draft skips both."""
     if data.is_draft:
         return
-    assert data.date is not None and data.mileage_km is not None
+    entry_date = required(data.date, "date")
+    mileage_km = required(data.mileage_km, "mileage_km")
     if not allow_duplicate:
-        _ensure_not_duplicate(db, data.date, data.mileage_km, exclude_id)
-    validate_mileage_consistency(db, data.date, data.mileage_km, exclude_fuel_id=exclude_id)
+        _ensure_not_duplicate(db, entry_date, mileage_km, exclude_id)
+    validate_mileage_consistency(db, entry_date, mileage_km, exclude_fuel_id=exclude_id)
 
 
 def create_entry(
@@ -232,7 +230,6 @@ def list_entries_with_stats(db: Session) -> list[FuelEntryRead]:
     consumptions = _compute_consumptions(entries)
     results: list[FuelEntryRead] = []
     for entry in entries:
-        assert entry.id is not None
-        results.append(_to_read(entry, consumptions[entry.id]))
+        results.append(_to_read(entry, consumptions[required(entry.id, "id")]))
     # Complete entries newest-first for display.
     return [_to_read(d, None) for d in drafts] + list(reversed(results))

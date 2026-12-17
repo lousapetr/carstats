@@ -3,6 +3,7 @@ import io
 
 from sqlmodel import Session, col, select
 
+from app.core.required import required
 from app.fuel.models import FuelEntry
 from app.maintenance.models import ServiceEntry
 
@@ -27,14 +28,14 @@ def _to_csv(header: list[str], rows: list[list[str]]) -> str:
 
 def _fuel_row(e: FuelEntry) -> list[str]:
     # Only complete entries are exported; a missing field is a bug, not a row to skip.
-    assert e.date is not None and e.mileage_km is not None
-    assert e.liters is not None and e.price_per_liter is not None
-    total = e.liters * e.price_per_liter
+    liters = required(e.liters, "liters")
+    price_per_liter = required(e.price_per_liter, "price_per_liter")
+    total = liters * price_per_liter
     return [
-        str(e.date),
-        f"{e.mileage_km:g}",
-        f"{e.liters:g}",
-        f"{e.price_per_liter:.2f}",
+        str(required(e.date, "date")),
+        f"{required(e.mileage_km, 'mileage_km'):g}",
+        f"{liters:g}",
+        f"{price_per_liter:.2f}",
         e.currency.value,
         f"{total:.2f}",
         f"{total * e.exchange_rate:.2f}",
@@ -43,10 +44,9 @@ def _fuel_row(e: FuelEntry) -> list[str]:
 
 
 def _service_row(e: ServiceEntry) -> list[str]:
-    assert e.date is not None and e.mileage_km is not None
     return [
-        str(e.date),
-        f"{e.mileage_km:g}",
+        str(required(e.date, "date")),
+        f"{required(e.mileage_km, 'mileage_km'):g}",
         e.type.value,
         _text(e.description),
         f"{e.cost:.2f}" if e.cost is not None else "",

@@ -6,6 +6,7 @@ from sqlmodel import Session, col, select
 
 from app.car.models import CarProfileRead
 from app.car.service import get_or_create_profile
+from app.core.required import required
 from app.dashboard.periods import DateWindow, parse_period, previous_window
 from app.dashboard.schemas import (
     CostBreakdown,
@@ -32,23 +33,19 @@ MAX_MONTHLY_BUCKETS = 36
 # Everything below works on complete (non-draft) entries, whose fields are all set;
 # these accessors narrow the nullable columns for the type checker.
 def _day(entry: FuelEntry | ServiceEntry) -> date:
-    assert entry.date is not None
-    return entry.date
+    return required(entry.date, "date")
 
 
 def _km(entry: FuelEntry | ServiceEntry) -> float:
-    assert entry.mileage_km is not None
-    return entry.mileage_km
+    return required(entry.mileage_km, "mileage_km")
 
 
 def _liters(entry: FuelEntry) -> float:
-    assert entry.liters is not None
-    return entry.liters
+    return required(entry.liters, "liters")
 
 
 def _price_per_liter(entry: FuelEntry) -> float:
-    assert entry.price_per_liter is not None
-    return entry.price_per_liter
+    return required(entry.price_per_liter, "price_per_liter")
 
 
 def _fuel_cost_czk(entry: FuelEntry) -> float:
@@ -207,12 +204,12 @@ def _drafts(db: Session) -> list[DraftItem]:
     created.sort(key=lambda t: (t[0], t[1] or 0), reverse=True)
     items: list[DraftItem] = []
     for _, _, e in created:
-        assert e.id is not None
+        entry_id = required(e.id, "id")
         if isinstance(e, FuelEntry):
             items.append(
                 DraftItem(
                     kind="fuel",
-                    id=e.id,
+                    id=entry_id,
                     date=e.date,
                     mileage_km=e.mileage_km,
                     currency=e.currency,
@@ -228,7 +225,7 @@ def _drafts(db: Session) -> list[DraftItem]:
             items.append(
                 DraftItem(
                     kind="service",
-                    id=e.id,
+                    id=entry_id,
                     date=e.date,
                     mileage_km=e.mileage_km,
                     currency=e.currency,

@@ -10,14 +10,14 @@ from app.car.service import (
     validate_mileage_consistency,
 )
 from app.core.duplicates import DuplicateEntryError, czech_date, normalize_text
+from app.core.required import required
 from app.currency.service import get_rate_for_date
 from app.maintenance.models import ServiceEntry, ServiceEntryCreate, ServiceEntryRead
 
 
 def _to_read(entry: ServiceEntry, attachments: list[Attachment]) -> ServiceEntryRead:
-    assert entry.id is not None
     return ServiceEntryRead(
-        id=entry.id,
+        id=required(entry.id, "id"),
         date=entry.date,
         mileage_km=entry.mileage_km,
         type=entry.type,
@@ -33,8 +33,8 @@ def _to_read(entry: ServiceEntry, attachments: list[Attachment]) -> ServiceEntry
 
 
 def _attachments_for(db: Session, entry: ServiceEntry) -> list[Attachment]:
-    assert entry.id is not None
-    return list(db.exec(select(Attachment).where(Attachment.service_entry_id == entry.id)).all())
+    entry_id = required(entry.id, "id")
+    return list(db.exec(select(Attachment).where(Attachment.service_entry_id == entry_id)).all())
 
 
 def _ensure_not_duplicate(
@@ -65,10 +65,11 @@ def _validate_complete(
     """Duplicate and mileage checks for a non-draft save; a draft skips both."""
     if data.is_draft:
         return
-    assert data.date is not None and data.mileage_km is not None
+    entry_date = required(data.date, "date")
+    mileage_km = required(data.mileage_km, "mileage_km")
     if not allow_duplicate:
-        _ensure_not_duplicate(db, data, data.date, data.mileage_km, exclude_id)
-    validate_mileage_consistency(db, data.date, data.mileage_km, exclude_service_id=exclude_id)
+        _ensure_not_duplicate(db, data, entry_date, mileage_km, exclude_id)
+    validate_mileage_consistency(db, entry_date, mileage_km, exclude_service_id=exclude_id)
 
 
 def create_entry(
@@ -98,8 +99,8 @@ def create_entry(
 def update_entry(
     db: Session, entry: ServiceEntry, data: ServiceEntryCreate, *, allow_duplicate: bool = False
 ) -> ServiceEntryRead:
-    assert entry.id is not None
-    _validate_complete(db, data, allow_duplicate=allow_duplicate, exclude_id=entry.id)
+    entry_id = required(entry.id, "id")
+    _validate_complete(db, data, allow_duplicate=allow_duplicate, exclude_id=entry_id)
     exchange_rate = entry.exchange_rate
     if data.date != entry.date or data.currency != entry.currency:
         exchange_rate = get_rate_for_date(db, data.currency, data.date)
@@ -123,8 +124,7 @@ def update_entry(
 
 
 def delete_entry(db: Session, entry: ServiceEntry) -> None:
-    assert entry.id is not None
-    entry_id = entry.id
+    entry_id = required(entry.id, "id")
     for attachment in _attachments_for(db, entry):
         db.delete(attachment)
     db.delete(entry)
