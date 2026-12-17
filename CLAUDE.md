@@ -334,7 +334,9 @@ public GitHub API (unauthenticated) for that commit's check runs and refuses unl
 completed without failure — still running or not started counts as a refusal — then
 fast-forwards to it and rebuilds/restarts via `docker compose`; `--force` skips the CI check. The backend job has no frontend build, so the SPA-serving tests in `test_main.py` skip or run weakened there.
 Dependabot (`.github/dependabot.yml`) opens weekly grouped updates. SQLite DB and
-uploaded attachments live in the `carstats_data` Docker volume, surviving redeploys. The
+uploaded attachments live in the `carstats_data` Docker volume, surviving redeploys.
+`docker/entrypoint.sh` snapshots the DB there before applying pending migrations
+(`pre-migration.db`, timestamped once they succeed, newest five kept). The
 image sets `TZ=Europe/Prague` (with `tzdata` installed), so `date.today()` — which drives
 reminder due dates and the dashboard's relative periods — turns over at Czech midnight;
 stored timestamps are all explicit `datetime.now(UTC)` and unaffected. Tool versions have one

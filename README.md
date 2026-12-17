@@ -183,7 +183,26 @@ so an older backup is migrated forward on the way up.
 
 Migration downgrades are not supported: `alembic downgrade` past a migration
 that would lose data (e.g. the currency or `full_tank` columns) refuses to run.
-Recovering from a bad deploy means restoring a backup as above.
+Recovering from a bad deploy means restoring a backup as above, or the
+pre-migration snapshot below.
+
+### Pre-migration snapshots
+
+When a container start has migrations to apply, the entrypoint first copies the
+database to `/app/data/pre-migration.db` in the volume, and once they succeed
+renames it to `pre-migration-<timestamp>.db` (the newest five are kept). While a
+migration keeps failing, the un-timestamped file is the state before the first
+attempt. Attachments are not included. To go back to a snapshot, check out the
+commit that ran before the migration – newer code would migrate it again – and:
+
+```bash
+docker compose run --rm --no-deps --entrypoint sh app -c 'ls -l /app/data/pre-migration*.db'
+docker compose build app
+docker compose stop app
+docker compose run --rm --no-deps --entrypoint sh app -c '
+  cd /app/data && cp pre-migration-<timestamp>.db carstats.db && rm -f carstats.db-journal carstats.db-wal carstats.db-shm'
+docker compose up -d app
+```
 
 ### Logs
 
