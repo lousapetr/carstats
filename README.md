@@ -185,6 +185,26 @@ Migration downgrades are not supported: `alembic downgrade` past a migration
 that would lose data (e.g. the currency or `full_tank` columns) refuses to run.
 Recovering from a bad deploy means restoring a backup as above.
 
+### Logs
+
+Both containers log to the systemd journal (`docker-compose.yml`), so their logs
+survive redeploys, and reboots too once `/var/log/journal` exists (see
+"Verifying" in "Keeping the VM patched"). The journal caps its own size.
+
+```bash
+docker compose logs -f app                                     # current container, live
+journalctl CONTAINER_NAME=carstats-app-1 --since '7 days ago'  # across deploys
+journalctl CONTAINER_NAME=carstats-cloudflared-1 -n 100
+```
+
+`recent_errors.sh` prints the app's latest warnings and errors (last 7 days by
+default, or e.g. `./recent_errors.sh '30 days ago'`), and nothing when there are
+none. To see them at every SSH login, add it on the VM once (adjust the path):
+
+```bash
+echo '~/carstats/recent_errors.sh' >> ~/.bash_profile
+```
+
 ### Keeping the VM patched
 
 OS updates stay out of `deploy.sh`: a repo failure there would abort the script

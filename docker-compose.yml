@@ -1,9 +1,15 @@
+x-logging: &logging
+  driver: journald
+  options:
+    tag: "{{.Name}}"
+
 services:
   app:
     build:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
+    logging: *logging
     env_file: .env
     volumes:
       - carstats_data:/app/data
@@ -13,6 +19,7 @@ services:
   cloudflared:
     image: cloudflare/cloudflared:latest
     restart: unless-stopped
+    logging: *logging
     command: tunnel run
     environment:
       - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
