@@ -15,6 +15,10 @@ Commit small, low-risk changes directly to main. Use a branch + PR when the chan
 before it lands: migrations, dependency or runtime bumps, infra/CI/deploy changes, bigger features,
 or when asked. CI runs after a direct push too, but a red main blocks `deploy.sh` until fixed.
 
+PR descriptions: `Closes #N`, what changes for the user, non-obvious design decisions, and test
+evidence (failing run before, passing run after). Call out migrations, new env variables and manual
+deploy steps.
+
 ## Project overview
 
 CarStats is a personal single-user car logging app: fuel fill-ups, maintenance/service
