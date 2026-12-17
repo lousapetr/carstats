@@ -25,7 +25,7 @@ def _complete(client, reminder_id, body=None):
 
 
 def _upload(client, url):
-    return client.post(url, files={"file": ("a.pdf", io.BytesIO(b"x"), "application/pdf")})
+    return client.post(url, files={"file": ("a.pdf", io.BytesIO(b"%PDF-1.4"), "application/pdf")})
 
 
 def _service_entry(client, **fields):

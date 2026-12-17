@@ -34,6 +34,12 @@ export async function run(fn) {
   const page = await browser.newPage()
   await page.setViewport({ width: 412, height: 860 })
   page.on('pageerror', (e) => check(false, `page error: ${e.message}`))
+  // Rethrown so anything the Content-Security-Policy blocks surfaces as a page error.
+  await page.evaluateOnNewDocument(() => {
+    document.addEventListener('securitypolicyviolation', (e) => {
+      throw new Error(`CSP blocked ${e.blockedURI} (${e.effectiveDirective})`)
+    })
+  })
   // The cookie only sticks once the page is on the app's origin.
   await page.goto(`${BASE}/auth/me`)
   await page.setCookie({ name: 'session', value: COOKIE, url: BASE, path: '/' })

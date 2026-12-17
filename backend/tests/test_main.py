@@ -73,3 +73,17 @@ def test_spa_fallback_is_revalidated(client):
     response = client.get("/fuel")
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-cache"
+
+
+def test_every_response_forbids_content_sniffing(client):
+    for path in ("/api/car", "/api/does-not-exist"):
+        assert client.get(path).headers["x-content-type-options"] == "nosniff"
+
+
+def test_spa_only_runs_its_own_scripts(client):
+    _dist_dir()
+    for path in ("/", "/fuel", "/index.html"):
+        policy = client.get(path).headers["content-security-policy"]
+        assert "default-src 'self'" in policy
+        assert "script-src" not in policy
+        assert "frame-ancestors 'none'" in policy

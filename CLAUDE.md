@@ -169,6 +169,12 @@ requiring exactly one. Files live in `uploads/<service_entry_id>/` (service entr
 `uploads/reminders/<id>/` and `uploads/completions/<id>/` (`attachments/storage.py` helpers). As with
 service entries, files are removed only after the DB commit that deletes their rows.
 
+`storage.save_file` decides an upload's type from its leading bytes; the client's declared type is
+ignored, so a new allowed type needs a signature in `_sniff_content_type`. Uploads are refused while the
+data volume has less than `MIN_FREE_BYTES` free. Every response carries `nosniff`, and the SPA a
+Content-Security-Policy (`main.py`) that allows only same-origin resources and no inline code or eval;
+the browser checks fail on any violation.
+
 A completion may link to a `ServiceEntry` (`service_entry_id`, `ON DELETE SET NULL`, so deleting the
 entry just unlinks it). The link is made from the frontend: the completion dialog's "Vytvořit servisní
 záznam" (or the history item's action) navigates to `/maintenance` with router state

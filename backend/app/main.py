@@ -5,6 +5,7 @@ from typing import override
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.responses import Response
 from starlette.types import Scope
@@ -42,6 +43,17 @@ SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30
 IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable"
 REVALIDATE_CACHE_CONTROL = "no-cache"
 
+# Sent with the SPA only: /docs loads its UI from a CDN.
+SPA_CONTENT_SECURITY_POLICY = "; ".join(
+    (
+        "default-src 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    )
+)
+
 app = FastAPI(title="CarStats")
 app.add_middleware(
     SessionMiddleware,
@@ -50,6 +62,15 @@ app.add_middleware(
     https_only=settings.session_cookie_secure,
     max_age=SESSION_MAX_AGE_SECONDS,
 )
+
+
+@app.middleware("http")
+async def _forbid_content_sniffing(
+    request: Request, call_next: RequestResponseEndpoint
+) -> Response:
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @app.exception_handler(UserInputError)
@@ -111,7 +132,10 @@ if os.path.isdir(_dist_dir):
         # Path is resolved and re-checked against _dist_dir_abs to prevent
         # directory traversal via a crafted full_path (e.g. "../../etc/passwd").
         candidate = os.path.abspath(os.path.join(_dist_dir_abs, full_path))
-        headers = {"Cache-Control": REVALIDATE_CACHE_CONTROL}
+        headers = {
+            "Cache-Control": REVALIDATE_CACHE_CONTROL,
+            "Content-Security-Policy": SPA_CONTENT_SECURITY_POLICY,
+        }
         if full_path and candidate.startswith(_dist_dir_abs + os.sep) and os.path.isfile(candidate):
             return FileResponse(candidate, headers=headers)
         return FileResponse(f"{_dist_dir_abs}/index.html", headers=headers)

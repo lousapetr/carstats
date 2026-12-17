@@ -88,7 +88,12 @@ def download_attachment(attachment_id: int, user: CurrentUser, db: DbSession) ->
     path = storage.absolute_path(attachment.path)
     if not path.exists():
         raise HTTPException(status_code=404, detail="File missing on disk")
-    return FileResponse(path, media_type=attachment.content_type, filename=attachment.filename)
+    return FileResponse(
+        path,
+        media_type=attachment.content_type,
+        filename=attachment.filename,
+        headers={"Content-Security-Policy": "default-src 'none'"},
+    )
 
 
 @router.delete("/attachments/{attachment_id}", status_code=status.HTTP_204_NO_CONTENT)

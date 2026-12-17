@@ -250,7 +250,7 @@ def test_draft_accepts_attachments_and_keeps_them_when_finished(client, monkeypa
     ).json()
     upload = client.post(
         f"{SERVICE}/{draft['id']}/attachments",
-        files={"file": ("invoice.pdf", io.BytesIO(b"pdf"), "application/pdf")},
+        files={"file": ("invoice.pdf", io.BytesIO(b"%PDF-1.4"), "application/pdf")},
     )
     assert upload.status_code == 201
     listed = client.get(SERVICE).json()[0]
