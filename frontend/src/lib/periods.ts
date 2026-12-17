@@ -54,3 +54,41 @@ export function previousPeriodLabel(info: PeriodInfo): string | null {
   }
   return info.previous_start.slice(0, 4)
 }
+
+/** Inclusive `yyyy-mm-dd` bounds; null means unbounded on that side. */
+export interface DateWindow {
+  start: string | null
+  end: string | null
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+
+/** First day of the month `monthsBack` before the one containing `today`. */
+function monthStart(today: string, monthsBack: number): string {
+  const [year, month] = today.split('-').map(Number)
+  const index = year * 12 + (month - 1) - monthsBack
+  return `${Math.floor(index / 12)}-${pad2((index % 12) + 1)}-01`
+}
+
+/** The window of a period relative to `today` (`yyyy-mm-dd`); mirrors the backend's
+ *  `parse_period` in `dashboard/periods.py`, so change them together. */
+export function periodWindow(period: Period, today: string): DateWindow {
+  if (period === 'all') return { start: null, end: null }
+  if (period === 'ytd') return { start: `${today.slice(0, 4)}-01-01`, end: today }
+  if (period === '12m') return { start: monthStart(today, 11), end: today }
+  const range = rangeBounds(period)
+  if (range) return { start: range.from, end: range.to }
+  const year = period.slice('year:'.length)
+  return { start: `${year}-01-01`, end: `${year}-12-31` }
+}
+
+export function inWindow(date: string, window: DateWindow): boolean {
+  return (window.start === null || date >= window.start) && (window.end === null || date <= window.end)
+}
+
+/** Years that have at least one dated entry, newest first. */
+export function entryYears(entries: { date: string | null }[]): number[] {
+  const years = new Set<number>()
+  for (const { date } of entries) if (date) years.add(Number(date.slice(0, 4)))
+  return [...years].sort((a, b) => b - a)
+}
