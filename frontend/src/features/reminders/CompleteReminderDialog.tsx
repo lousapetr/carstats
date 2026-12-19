@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { carApi } from '../../api/car'
+import { maintenanceApi } from '../../api/maintenance'
 import { remindersApi } from '../../api/reminders'
 import { Button } from '../../components/ui/Button'
 import { dateInputClass, Field, inputClass } from '../../components/ui/Field'
@@ -12,6 +13,7 @@ import { Modal } from '../../components/ui/Modal'
 import { todayIso } from '../../lib/dates'
 import type { Reminder } from '../../types'
 import { startLinkedServiceEntry } from './linkCompletion'
+import { ServiceEntryPicker } from './ServiceEntryPicker'
 
 const emptyToUndefined = (val: unknown) => (val === '' ? undefined : val)
 
@@ -22,7 +24,11 @@ const schema = z.object({
     z.coerce.number().min(0, 'Musí být 0 nebo více').optional(),
   ),
   note: z.string().max(1000, 'Nejvýše 1000 znaků').optional(),
-  createService: z.boolean(),
+  serviceLink: z.enum(['none', 'create', 'existing']),
+  serviceEntryId: z.number().nullable(),
+}).refine((v) => v.serviceLink !== 'existing' || v.serviceEntryId !== null, {
+  path: ['serviceEntryId'],
+  message: 'Vyber servisní záznam',
 })
 
 type DialogValues = z.output<typeof schema>
@@ -46,18 +52,36 @@ function CompleteForm({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['reminders'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      queryClient.invalidateQueries({ queryKey: ['service-entries'] })
     },
     meta: { successMessage: 'Připomínka splněna.' },
   })
 
+  const { data: serviceEntries } = useQuery({
+    queryKey: ['service-entries'],
+    queryFn: maintenanceApi.list,
+  })
+  const noEntries = serviceEntries?.length === 0
+
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<DialogInput, unknown, DialogValues>({
     resolver: zodResolver(schema),
-    defaultValues: { date: todayIso(), mileage_km: defaultMileage, note: '', createService: false },
+    defaultValues: {
+      date: todayIso(),
+      mileage_km: defaultMileage,
+      note: '',
+      serviceLink: 'none',
+      serviceEntryId: null,
+    },
   })
+  const date = watch('date')
+  const serviceLink = watch('serviceLink')
+  const serviceEntryId = watch('serviceEntryId')
 
   const busy = isSubmitting || mutation.isPending
 
@@ -70,12 +94,13 @@ function CompleteForm({
             date: values.date,
             mileage_km: values.mileage_km ?? null,
             note: values.note?.trim() || null,
+            service_entry_id: values.serviceLink === 'existing' ? values.serviceEntryId : null,
           })
         } catch {
           return
         }
         onClose()
-        if (values.createService) {
+        if (values.serviceLink === 'create') {
           startLinkedServiceEntry(navigate, {
             completionId: result.completion.id,
             reminderTitle: reminder.title,
@@ -97,10 +122,33 @@ function CompleteForm({
           <input type="text" className={inputClass} {...register('note')} />
         </Field>
       </div>
-      <label className="col-span-2 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-        <input type="checkbox" {...register('createService')} />
-        Vytvořit servisní záznam
-      </label>
+      <fieldset className="col-span-2 flex flex-col gap-1 text-sm text-gray-700 dark:text-gray-300">
+        <legend className="mb-1 text-xs text-gray-500 dark:text-gray-400">Servisní záznam</legend>
+        <label className="flex items-center gap-2">
+          <input type="radio" value="none" {...register('serviceLink')} />
+          Žádný
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="radio" value="create" {...register('serviceLink')} />
+          Vytvořit nový
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="radio" value="existing" disabled={noEntries} {...register('serviceLink')} />
+          Připojit existující
+        </label>
+      </fieldset>
+      {serviceLink === 'existing' && (
+        <div className="col-span-2 flex flex-col gap-1">
+          <ServiceEntryPicker
+            targetDate={date}
+            value={serviceEntryId}
+            onChange={(id) => setValue('serviceEntryId', id, { shouldValidate: true })}
+          />
+          {errors.serviceEntryId && (
+            <p className="text-xs text-red-600">{errors.serviceEntryId.message}</p>
+          )}
+        </div>
+      )}
       <div className="col-span-2 flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onClose}>
           Zrušit

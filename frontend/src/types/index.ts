@@ -77,6 +77,13 @@ export interface Attachment {
   content_type: string
 }
 
+export interface LinkedCompletion {
+  id: number
+  reminder_id: number
+  reminder_title: string
+  date: string
+}
+
 /** A draft may leave date, mileage and cost empty; a complete entry never does. */
 export interface ServiceEntry {
   id: number
@@ -91,6 +98,7 @@ export interface ServiceEntry {
   notes: string | null
   is_draft: boolean
   attachments: Attachment[]
+  completions: LinkedCompletion[]
 }
 
 export interface ServiceEntryInput {
@@ -153,6 +161,7 @@ export interface ReminderCompletionInput {
   date: string
   mileage_km?: number | null
   note?: string | null
+  service_entry_id?: number | null
 }
 
 export interface ReminderInput {
