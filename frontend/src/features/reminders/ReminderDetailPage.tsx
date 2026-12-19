@@ -13,6 +13,7 @@ import { Card } from '../../components/ui/Card'
 import { ErrorState } from '../../components/ui/ErrorState'
 import { dateInputClass, Field, inputClass } from '../../components/ui/Field'
 import { LoadingState } from '../../components/ui/LoadingState'
+import { Modal } from '../../components/ui/Modal'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { confirmDialog } from '../../lib/confirmBus'
 import { daysFromToday, formatDate, todayIso } from '../../lib/dates'
@@ -25,6 +26,7 @@ import { AttachmentUploader } from '../attachments/AttachmentUploader'
 import { CompleteReminderDialog } from './CompleteReminderDialog'
 import { startLinkedServiceEntry } from './linkCompletion'
 import { ReminderForm } from './ReminderForm'
+import { ServiceEntryPicker } from './ServiceEntryPicker'
 import { toFormValues } from './reminderFormValues'
 
 const emptyToUndefined = (val: unknown) => (val === '' ? undefined : val)
@@ -121,19 +123,72 @@ function CompletionEditForm({
   )
 }
 
+function LinkExistingDialog({
+  completion,
+  onClose,
+}: {
+  completion: ReminderCompletion
+  onClose: () => void
+}) {
+  const queryClient = useQueryClient()
+  const [entryId, setEntryId] = useState<number | null>(null)
+  const mutation = useMutation({
+    mutationFn: (id: number) => completionsApi.link(completion.id, id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['reminders'] })
+      queryClient.invalidateQueries({ queryKey: ['service-entries'] })
+    },
+    meta: { successMessage: 'Servisní záznam připojen.' },
+  })
+
+  return (
+    <Modal title="Připojit servisní záznam" onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <ServiceEntryPicker targetDate={completion.date} value={entryId} onChange={setEntryId} />
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Zrušit
+          </Button>
+          <Button
+            type="button"
+            disabled={entryId === null || mutation.isPending}
+            onClick={async () => {
+              if (entryId === null) return
+              try {
+                await mutation.mutateAsync(entryId)
+              } catch {
+                return
+              }
+              onClose()
+            }}
+          >
+            Připojit
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
 function CompletionItem({ reminder, completion }: { reminder: ReminderDetail; completion: ReminderCompletion }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
+  const [linking, setLinking] = useState(false)
+
+  const invalidateLinks = () => {
+    queryClient.invalidateQueries({ queryKey: ['reminders'] })
+    queryClient.invalidateQueries({ queryKey: ['service-entries'] })
+  }
 
   const deleteMutation = useMutation({
     mutationFn: () => completionsApi.remove(completion.id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reminders'] }),
+    onSuccess: invalidateLinks,
   })
 
   const unlinkMutation = useMutation({
     mutationFn: () => completionsApi.link(completion.id, null),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reminders'] }),
+    onSuccess: invalidateLinks,
     meta: { successMessage: 'Servisní záznam odpojen.' },
   })
 
@@ -152,6 +207,7 @@ function CompletionItem({ reminder, completion }: { reminder: ReminderDetail; co
                 mileage_km: completion.mileage_km,
               }),
           },
+          { label: 'Připojit existující záznam', onClick: () => setLinking(true) },
         ]
       : [{ label: 'Odpojit servisní záznam', onClick: () => unlinkMutation.mutate() }]),
     {
@@ -193,6 +249,7 @@ function CompletionItem({ reminder, completion }: { reminder: ReminderDetail; co
         </div>
         <ActionMenu actions={actions} />
       </div>
+      {linking && <LinkExistingDialog completion={completion} onClose={() => setLinking(false)} />}
       {editing && (
         <div ref={scrollIntoView}>
           <CompletionEditForm completion={completion} onDone={() => setEditing(false)} />
