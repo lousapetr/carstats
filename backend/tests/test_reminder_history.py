@@ -254,3 +254,33 @@ def test_attachment_requires_exactly_one_owner(client):
             with pytest.raises(IntegrityError):
                 db.commit()
             db.rollback()
+
+
+def test_complete_with_service_entry_links_it(client):
+    reminder = _reminder(client)
+    entry = _service_entry(client, description="Olej")
+    body = _complete(client, reminder["id"], {"service_entry_id": entry["id"]}).json()
+    assert body["completion"]["service_entry_id"] == entry["id"]
+    assert body["completion"]["service_entry"]["description"] == "Olej"
+    detail = client.get(f"/api/reminders/{reminder['id']}").json()
+    assert detail["completions"][0]["service_entry"]["id"] == entry["id"]
+
+
+def test_complete_with_missing_service_entry_persists_nothing(client):
+    reminder = _reminder(client, due_date="2020-01-01", recurrence_days=30)
+    response = _complete(client, reminder["id"], {"service_entry_id": 999})
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Servisní záznam neexistuje."
+    detail = client.get(f"/api/reminders/{reminder['id']}").json()
+    assert detail["completions"] == []
+    assert detail["due_date"] == "2020-01-01"
+    assert detail["completed_at"] is None
+
+
+def test_two_completions_can_link_the_same_service_entry(client):
+    entry = _service_entry(client)
+    first = _reminder(client, title="Olej")
+    second = _reminder(client, title="Filtr")
+    for reminder in (first, second):
+        body = _complete(client, reminder["id"], {"service_entry_id": entry["id"]}).json()
+        assert body["completion"]["service_entry_id"] == entry["id"]
