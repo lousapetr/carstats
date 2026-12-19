@@ -205,7 +205,7 @@ await run(async (page, h) => {
   await h.clickText('Hotovo')
   await page.waitForSelector('div.fixed.inset-0 form')
   await (await page.waitForSelector(h.field('Stav tachometru (km)'))).type('3000')
-  await (await page.waitForSelector('::-p-xpath(//label[contains(., "Vytvořit servisní záznam")]/input)')).click()
+  await (await page.waitForSelector('::-p-xpath(//label[contains(., "Vytvořit nový")]/input)')).click()
   await (await page.waitForSelector('div.fixed.inset-0 button[type="submit"]')).click()
   await page.waitForSelector('::-p-xpath(//*[contains(., "Záznam bude propojen")])')
   const historyLength = await page.evaluate(() => history.length)
