@@ -179,6 +179,12 @@ data volume has less than `MIN_FREE_BYTES` free. Every response carries `nosniff
 Content-Security-Policy (`main.py`) that allows only same-origin resources and no inline code or eval;
 the browser checks fail on any violation.
 
+A completion can also be created already linked (`service_entry_id` on `POST /reminders/{id}/complete`,
+validated before anything is written, same commit as the roll-forward). The link is many-to-one: several
+completions may point at one entry, and `ServiceEntryRead.completions` carries that reverse direction
+(`{id, reminder_id, reminder_title, date}`, read-only, built with one batched query). The completion dialog
+and the history's "Připojit existující záznam" pick the entry with `ServiceEntryPicker`.
+
 A completion may link to a `ServiceEntry` (`service_entry_id`, `ON DELETE SET NULL`, so deleting the
 entry just unlinks it). The link is made from the frontend: the completion dialog's "Vytvořit servisní
 záznam" (or the history item's action) navigates to `/maintenance` with router state
