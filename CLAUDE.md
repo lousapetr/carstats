@@ -19,6 +19,10 @@ PR descriptions: `Closes #N`, what changes for the user, non-obvious design deci
 evidence (failing run before, passing run after). Call out migrations, new env variables and manual
 deploy steps.
 
+Write issues, implementation plans, PR descriptions and other technical documents in English unless
+told otherwise — even when an issue was opened with a few sentences in Czech (keep those, write the
+plan in English). Czech UI strings quoted in them stay Czech.
+
 ## Project overview
 
 CarStats is a personal single-user car logging app: fuel fill-ups, maintenance/service
