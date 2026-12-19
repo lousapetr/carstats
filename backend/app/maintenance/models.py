@@ -74,8 +74,18 @@ class ServiceEntryCreate(ServiceEntryBase):
         return self
 
 
+class LinkedCompletion(SQLModel):
+    """A reminder completion pointing at a service entry (read-only reverse link)."""
+
+    id: int
+    reminder_id: int
+    reminder_title: str
+    date: date_type
+
+
 class ServiceEntryRead(ServiceEntryBase):
     id: int
     exchange_rate: float  # rate_to_czk snapshot used for this entry
     cost_czk: float | None  # None while cost is missing
     attachments: list[AttachmentRead] = []
+    completions: list[LinkedCompletion] = []
