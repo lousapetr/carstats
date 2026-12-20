@@ -5,9 +5,9 @@ x-logging: &logging
 
 services:
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    # Built and pushed by CI. deploy.sh pins the deployed commit's tag in
+    # docker-compose.override.yml; docker-compose.build.yml builds it locally instead.
+    image: ghcr.io/lousapetr/carstats:main
     restart: unless-stopped
     logging: *logging
     env_file: .env

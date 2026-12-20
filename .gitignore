@@ -27,3 +27,6 @@ frontend/.env
 # Local dev server logs
 backend/.run/
 frontend/.run/
+
+# Written by deploy.sh: pins the deployed image tag
+docker-compose.override.yml*

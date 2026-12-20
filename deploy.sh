@@ -1,10 +1,13 @@
 #!/bin/bash
 # Run this on the Oracle Cloud VM to deploy the upstream branch tip once its CI has passed.
-# Usage: ./deploy.sh [--force]   (--force skips the CI check)
+# Pulls the image CI pushed for that commit; nothing is built here.
+# Usage: ./deploy.sh [--force]   (--force skips the CI check, and builds locally if the image is missing)
 set -euo pipefail
 cd "$(dirname "$0")"
 
 REPO=lousapetr/carstats
+IMAGE=ghcr.io/lousapetr/carstats
+KEEP_IMAGES=3  # newest app images kept for rollback
 force=false
 case "${1-}" in
   "") ;;
@@ -42,8 +45,33 @@ sys.exit(0 if passed else 1)
   echo "CI passed for ${target:0:12}."
 fi
 
+image="$IMAGE:$target"
+# Always pulled, even when HEAD has not moved: CI's weekly rebuild republishes this tag with patched base images.
+if docker pull "$image"; then
+  built=false
+elif $force; then
+  echo "WARNING: no image $image (not pushed, or the registry is unreachable); building it locally." >&2
+  built=true
+else
+  echo "Refusing to deploy ${target:0:12}: no image $image (CI's docker job did not push it, or the registry is unreachable)." >&2
+  echo "Re-run the docker job, or use --force to build on this machine." >&2
+  exit 1
+fi
+
 git merge --ff-only "$target"
-docker compose pull --ignore-buildable
-docker compose build --pull
+if $built; then
+  docker build --pull -t "$image" .
+fi
+docker compose pull cloudflared
+
+# Pins the tag for every later plain `docker compose` command too (backup.sh, restore.sh, manual restarts).
+printf 'services:\n  app:\n    image: %s\n' "$image" > docker-compose.override.yml.tmp
+mv docker-compose.override.yml.tmp docker-compose.override.yml
 docker compose up -d
 docker compose ps
+
+# Old app images beyond the newest few, then untagged leftovers (earlier pulls of a republished tag).
+# `image rm` refuses an image a container still uses.
+docker image ls "$IMAGE" --format '{{.Tag}}' | { grep -v '^<none>$' || true; } | tail -n +$((KEEP_IMAGES + 1)) |
+  while read -r tag; do docker image rm "$IMAGE:$tag" >/dev/null 2>&1 || true; done
+docker image prune -f >/dev/null

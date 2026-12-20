@@ -365,14 +365,21 @@ SQLite FK enforcement is per-engine, via `enable_sqlite_foreign_keys()` in
 ## Deployment
 
 Single Docker image (multi-stage: Node build → Python runtime) serving both the API and
-the built frontend from one process, deployed via `docker-compose.yml` (app + `cloudflared`)
+the built frontend from one process, built by CI and pushed to the public
+`ghcr.io/lousapetr/carstats`, deployed via `docker-compose.yml` (app + `cloudflared`)
 to an Oracle Cloud "Always Free" VM, tunneled through Cloudflare for HTTPS with no open
 ports. CI (`.github/workflows/ci.yml`) runs on every push and PR: `backend` (lint/type-check/tests),
-`frontend` (lint/build), `e2e` (`./e2e/run.sh`) and `docker` (builds the production image, not
-pushed, so a Dockerfile base image drifting from `.python-version`/`.nvmrc` fails there). `deploy.sh` on the VM fetches the upstream branch, asks the
+`frontend` (lint/build), `e2e` (`./e2e/run.sh`) and `docker`, which runs after the other three and
+builds the production image with `pull: true` (so a Dockerfile base image drifting from
+`.python-version`/`.nvmrc` fails there); on `main` it pushes `:<sha>`, `:<sha>-<date>` and `:main`, on
+other refs it only builds. A weekly scheduled run rebuilds `main` so patched base images land without
+commits, republishing the same `:<sha>`. `deploy.sh` on the VM fetches the upstream branch, asks the
 public GitHub API (unauthenticated) for that commit's check runs and refuses unless all have
-completed without failure — still running or not started counts as a refusal — then
-fast-forwards to it and rebuilds/restarts via `docker compose`; `--force` skips the CI check. The backend job has no frontend build, so the SPA-serving tests in `test_main.py` skip or run weakened there.
+completed without failure — still running or not started counts as a refusal — then pulls
+`:<sha>` (always, even if HEAD didn't move; a missing image is a refusal), fast-forwards, pins the tag in
+the untracked `docker-compose.override.yml` and restarts via `docker compose`. Nothing is built on the
+VM; `--force` skips the CI check and builds locally only if the image is missing. The image is public:
+never add a build `ARG`/`COPY` that carries a secret, and keep CI building from a clean checkout. The backend job has no frontend build, so the SPA-serving tests in `test_main.py` skip or run weakened there.
 Dependabot (`.github/dependabot.yml`) opens weekly grouped updates. SQLite DB and
 uploaded attachments live in the `carstats_data` Docker volume, surviving redeploys.
 `docker/entrypoint.sh` snapshots the DB there before applying pending migrations
