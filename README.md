@@ -58,7 +58,7 @@ Cloudflare Tunnel for public HTTPS access without opening any ports.
    Ubuntu or Oracle Linux both work fine, since the app runs entirely inside
    Docker; make sure a public IP is assigned.
 
-   If you're on E2.1.Micro (1 GB RAM), add swap before installing anything —
+   If you're on E2.1.Micro (1 GB nominal, about 0.5 GB usable), add swap before installing anything —
    `dnf`/`apt` dependency resolution across several repos can otherwise choke
    the machine into unresponsive swap-thrashing (swap alone isn't enough on
    Oracle Linux; see "Keeping the VM patched" for the repo that causes this):
@@ -108,17 +108,59 @@ Cloudflare Tunnel for public HTTPS access without opening any ports.
    guessable session key. Leave `CARSTATS_COOKIE_SECURE` commented out: the
    session cookie then takes its `Secure` flag from the https redirect URL you
    just set.
-7. **Deploy**: `./deploy.sh`
+7. **Make the image public**: the first CI run on `main` pushes
+   `ghcr.io/lousapetr/carstats` to the GitHub Container Registry, likely as a
+   private package. In GitHub → the package's *Package settings* → *Change
+   visibility*, make it public, so the VM pulls it anonymously and needs no
+   registry credentials. A public package cannot be made private again (only
+   deleted and republished). This exposes nothing the public repo doesn't:
+   CI builds from a clean checkout, the Dockerfile has no build arguments or
+   secrets, and the real ones come from `.env` at runtime and the data from the
+   volume. Keep it that way — never add a build `ARG`/`COPY` that carries a
+   secret.
+8. **Deploy**: `./deploy.sh`
 
 ### Subsequent deploys
 
 After pushing changes and once CI is green, on the VM: `./deploy.sh` — checks
 that CI passed for the latest pushed commit (it refuses while CI is still
-running or failed; `./deploy.sh --force` skips the check, e.g. during a GitHub
-outage), fast-forwards to it, rebuilds the image, and restarts the containers. If a release renames a
+running or failed), pulls the image CI pushed for it
+(`ghcr.io/lousapetr/carstats:<sha>`) and the newest `cloudflared`, fast-forwards
+the checkout, and restarts the containers. Nothing is built on the VM. The
+deployed tag is pinned in the untracked `docker-compose.override.yml`, so every
+later plain `docker compose` command uses the same image. A missing image
+(green CI but a failed push) is a refusal, never a fallback to an older one.
+`./deploy.sh --force` skips the CI check (e.g. during a GitHub outage) and, if
+the image is missing, builds it on the VM with `docker build --pull` — the
+slow path, around 20 minutes on E2.1.Micro. After a successful start it removes
+all but the newest three app images. If a release renames a
 setting, update `.env` first: unknown `CARSTATS_*` variables are rejected, so a
 leftover key stops the app from starting. The SQLite database and uploaded
 files live in the `carstats_data` Docker volume and survive redeploys.
+
+To build the image from the checkout instead of pulling it (locally, or to test
+a Dockerfile change):
+`docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
+
+**Security updates.** CI builds with `pull: true`, so every image starts from
+the current base images, and a weekly scheduled CI run rebuilds `main` even
+without commits and republishes `:<sha>` (plus `:main` and a dated
+`:<sha>-<YYYYMMDD>`). `./deploy.sh` always pulls the tag, even when the checkout
+has not moved, so the next deploy picks up patched base images; `cloudflared`
+is pulled on every deploy as well. Nothing pulls them unattended: run
+`./deploy.sh` (or the monthly pass under "Keeping the VM patched") to apply them.
+
+**Rolling back** to an earlier commit's image without a rebuild (any commit
+pushed to `main` since the switch to CI-built images has one):
+
+```bash
+printf 'services:\n  app:\n    image: ghcr.io/lousapetr/carstats:%s\n' <full-sha> > docker-compose.override.yml
+docker compose pull app && docker compose up -d app
+```
+
+The checkout stays where it was, and the next `./deploy.sh` goes back to the
+upstream tip. Migrations don't run backwards: if the bad release migrated the
+database, restore the pre-migration snapshot (below) as well.
 
 ### Backups
 
@@ -192,12 +234,13 @@ When a container start has migrations to apply, the entrypoint first copies the
 database to `/app/data/pre-migration.db` in the volume, and once they succeed
 renames it to `pre-migration-<timestamp>.db` (the newest five are kept). While a
 migration keeps failing, the un-timestamped file is the state before the first
-attempt. Attachments are not included. To go back to a snapshot, check out the
-commit that ran before the migration – newer code would migrate it again – and:
+attempt. Attachments are not included. To go back to a snapshot, pin the image
+of the commit that ran before the migration – newer code would migrate it again
+(see "Rolling back" above) – and:
 
 ```bash
 docker compose run --rm --no-deps --entrypoint sh app -c 'ls -l /app/data/pre-migration*.db'
-docker compose build app
+docker compose pull app
 docker compose stop app
 docker compose run --rm --no-deps --entrypoint sh app -c '
   cd /app/data && cp pre-migration-<timestamp>.db carstats.db && rm -f carstats.db-journal carstats.db-wal carstats.db-shm'
@@ -228,7 +271,7 @@ echo '~/carstats/recent_errors.sh' >> ~/.bash_profile
 
 OS updates stay out of `deploy.sh`: a repo failure there would abort the script
 before `docker compose up -d` and leave the app down, and on E2.1.Micro a `dnf`
-solve on top of the Vite build invites the swap-thrashing from step 1.
+solve on top of a deploy invites the swap-thrashing from step 1.
 
 **Disable two Oracle Linux repos first** — on a 1 GB box this is the part that
 matters:
@@ -325,9 +368,8 @@ sudo dnf needs-restarting -r || sudo reboot
 cannot bring them back after a reboot — always `up -d` before rebooting.
 `needs-restarting -r` exits 1 when a reboot *is* needed, hence `||`, not `&&`.
 
-`cloudflared` runs from `cloudflare/cloudflared:latest`, and `deploy.sh`'s
-`up -d --build` won't re-pull that tag while a local copy exists, so include it
-in the same pass:
+Pull the images in the same pass, to pick up the newest `cloudflared:latest` and
+the weekly rebuild of the deployed app tag without a deploy:
 
 ```bash
 cd ~/carstats && docker compose pull && docker compose up -d
