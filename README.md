@@ -149,6 +149,9 @@ without commits and republishes `:<sha>` (plus `:main` and a dated
 has not moved, so the next deploy picks up patched base images; `cloudflared`
 is pulled on every deploy as well. Nothing pulls them unattended: run
 `./deploy.sh` (or the monthly pass under "Keeping the VM patched") to apply them.
+GitHub disables scheduled workflows after 60 days without repository activity
+(and emails about it); re-enable the CI workflow in the Actions tab, or the
+weekly rebuild silently stops.
 
 **Rolling back** to an earlier commit's image without a rebuild (any commit
 pushed to `main` since the switch to CI-built images has one):
