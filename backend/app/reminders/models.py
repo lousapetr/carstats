@@ -65,6 +65,7 @@ class ReminderCompletionCreate(SQLModel):
     date: date_type | None = None  # None means today
     mileage_km: float | None = Field(default=None, ge=0)
     note: str | None = Field(default=None, max_length=1000)
+    service_entry_id: int | None = None
 
 
 class ReminderCompletionUpdate(SQLModel):

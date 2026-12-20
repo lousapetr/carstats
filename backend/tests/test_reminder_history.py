@@ -254,3 +254,116 @@ def test_attachment_requires_exactly_one_owner(client):
             with pytest.raises(IntegrityError):
                 db.commit()
             db.rollback()
+
+
+def test_complete_with_service_entry_links_it(client):
+    reminder = _reminder(client)
+    entry = _service_entry(client, description="Olej")
+    body = _complete(client, reminder["id"], {"service_entry_id": entry["id"]}).json()
+    assert body["completion"]["service_entry_id"] == entry["id"]
+    assert body["completion"]["service_entry"]["description"] == "Olej"
+    detail = client.get(f"/api/reminders/{reminder['id']}").json()
+    assert detail["completions"][0]["service_entry"]["id"] == entry["id"]
+
+
+def test_complete_with_missing_service_entry_persists_nothing(client):
+    reminder = _reminder(client, due_date="2020-01-01", recurrence_days=30)
+    response = _complete(client, reminder["id"], {"service_entry_id": 999})
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Servisní záznam neexistuje."
+    detail = client.get(f"/api/reminders/{reminder['id']}").json()
+    assert detail["completions"] == []
+    assert detail["due_date"] == "2020-01-01"
+    assert detail["completed_at"] is None
+
+
+def _entry_completions(client, entry_id):
+    entries = client.get("/api/service-entries").json()
+    return next(e for e in entries if e["id"] == entry_id)["completions"]
+
+
+def test_service_entry_list_carries_linked_completions(client):
+    entry = _service_entry(client)
+    other = _service_entry(client, mileage_km=10300)
+    assert entry["completions"] == []
+    first = _reminder(client, title="Olej")
+    second = _reminder(client, title="Filtr")
+    _complete(client, first["id"], {"date": "2026-08-05", "service_entry_id": entry["id"]})
+    _complete(client, second["id"], {"date": "2026-08-01", "service_entry_id": entry["id"]})
+    linked = _entry_completions(client, entry["id"])
+    assert [(c["reminder_title"], c["date"]) for c in linked] == [
+        ("Filtr", "2026-08-01"),
+        ("Olej", "2026-08-05"),
+    ]
+    assert linked[0]["reminder_id"] == second["id"]
+    assert set(linked[0]) == {"id", "reminder_id", "reminder_title", "date"}
+    assert _entry_completions(client, other["id"]) == []
+
+
+def test_service_entry_completions_follow_link_changes(client):
+    entry = _service_entry(client)
+    reminder = _reminder(client)
+    completion = _complete(client, reminder["id"], {"service_entry_id": entry["id"]}).json()[
+        "completion"
+    ]
+    url = f"/api/reminder-completions/{completion['id']}"
+    assert len(_entry_completions(client, entry["id"])) == 1
+    client.put(f"{url}/service-entry", json={"service_entry_id": None})
+    assert _entry_completions(client, entry["id"]) == []
+    client.put(f"{url}/service-entry", json={"service_entry_id": entry["id"]})
+    assert len(_entry_completions(client, entry["id"])) == 1
+    assert client.delete(url).status_code == 204
+    assert _entry_completions(client, entry["id"]) == []
+
+
+def test_deleting_service_entry_drops_it_from_completion_not_history(client):
+    entry = _service_entry(client)
+    reminder = _reminder(client)
+    _complete(client, reminder["id"], {"service_entry_id": entry["id"]})
+    assert client.delete(f"/api/service-entries/{entry['id']}").status_code == 204
+    completions = client.get(f"/api/reminders/{reminder['id']}").json()["completions"]
+    assert len(completions) == 1
+    assert completions[0]["service_entry_id"] is None
+    assert completions[0]["service_entry"] is None
+
+
+def test_service_entry_update_response_carries_completions(client):
+    entry = _service_entry(client)
+    reminder = _reminder(client, title="Olej")
+    _complete(client, reminder["id"], {"service_entry_id": entry["id"]})
+    updated = client.put(
+        f"/api/service-entries/{entry['id']}",
+        json={"date": "2026-08-02", "mileage_km": 10200, "type": "other", "cost": 90},
+    ).json()
+    assert [c["reminder_title"] for c in updated["completions"]] == ["Olej"]
+
+
+def test_service_entry_list_query_count_is_constant(client):
+    from sqlalchemy import event
+    from sqlalchemy.engine import Engine
+
+    engine = Engine
+    counts: list[int] = []
+
+    def measure() -> int:
+        n = 0
+
+        def count(*_args):
+            nonlocal n
+            n += 1
+
+        event.listen(engine, "before_cursor_execute", count)
+        try:
+            client.get("/api/service-entries")
+        finally:
+            event.remove(engine, "before_cursor_execute", count)
+        return n
+
+    entry = _service_entry(client)
+    _complete(client, _reminder(client)["id"], {"service_entry_id": entry["id"]})
+    counts.append(measure())
+    for i in range(3):
+        extra = _service_entry(client, mileage_km=20000 + i)
+        _complete(client, _reminder(client, title=f"R{i}")["id"], {"service_entry_id": extra["id"]})
+    counts.append(measure())
+    assert counts[0] == counts[1]

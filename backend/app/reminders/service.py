@@ -256,6 +256,11 @@ def _check_completion_date(completion_date: date) -> None:
         raise UserInputError("Datum splnění nemůže být v budoucnosti.")
 
 
+def _ensure_service_entry_exists(db: Session, service_entry_id: int | None) -> None:
+    if service_entry_id is not None and db.get(ServiceEntry, service_entry_id) is None:
+        raise UserInputError("Servisní záznam neexistuje.")
+
+
 def complete_reminder(
     db: Session, reminder: Reminder, data: ReminderCompletionCreate | None = None
 ) -> ReminderCompleteResult:
@@ -271,12 +276,14 @@ def complete_reminder(
     data = data or ReminderCompletionCreate()
     completion_date = data.date or date.today()
     _check_completion_date(completion_date)
+    _ensure_service_entry_exists(db, data.service_entry_id)
 
     completion = ReminderCompletion(
         reminder_id=reminder_id,
         date=completion_date,
         mileage_km=data.mileage_km,
         note=data.note,
+        service_entry_id=data.service_entry_id,
     )
     db.add(completion)
 
@@ -335,8 +342,7 @@ def update_completion(
 def link_completion(
     db: Session, completion: ReminderCompletion, service_entry_id: int | None
 ) -> ReminderCompletionRead:
-    if service_entry_id is not None and db.get(ServiceEntry, service_entry_id) is None:
-        raise UserInputError("Servisní záznam neexistuje.")
+    _ensure_service_entry_exists(db, service_entry_id)
     completion.service_entry_id = service_entry_id
     db.add(completion)
     db.commit()

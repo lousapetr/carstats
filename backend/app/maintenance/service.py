@@ -12,10 +12,20 @@ from app.car.service import (
 from app.core.duplicates import DuplicateEntryError, czech_date, normalize_text
 from app.core.required import required
 from app.currency.service import get_rate_for_date
-from app.maintenance.models import ServiceEntry, ServiceEntryCreate, ServiceEntryRead
+from app.maintenance.models import (
+    LinkedCompletion,
+    ServiceEntry,
+    ServiceEntryCreate,
+    ServiceEntryRead,
+)
+from app.reminders.models import Reminder, ReminderCompletion
 
 
-def _to_read(entry: ServiceEntry, attachments: list[Attachment]) -> ServiceEntryRead:
+def _to_read(
+    entry: ServiceEntry,
+    attachments: list[Attachment],
+    completions: list[LinkedCompletion],
+) -> ServiceEntryRead:
     return ServiceEntryRead(
         id=required(entry.id, "id"),
         date=entry.date,
@@ -29,7 +39,30 @@ def _to_read(entry: ServiceEntry, attachments: list[Attachment]) -> ServiceEntry
         notes=entry.notes,
         is_draft=entry.is_draft,
         attachments=[AttachmentRead.model_validate(a, from_attributes=True) for a in attachments],
+        completions=completions,
     )
+
+
+def _completions_for(db: Session, entry_ids: list[int]) -> dict[int, list[LinkedCompletion]]:
+    """Completions linked to the given entries, one query, ordered by date then id."""
+    by_entry: dict[int, list[LinkedCompletion]] = defaultdict(list)
+    rows = db.exec(
+        select(ReminderCompletion, Reminder.title)
+        .join(Reminder, col(Reminder.id) == col(ReminderCompletion.reminder_id))
+        .where(col(ReminderCompletion.service_entry_id).in_(entry_ids))
+        .order_by(col(ReminderCompletion.date), col(ReminderCompletion.id))
+    ).all()
+    for completion, title in rows:
+        if completion.service_entry_id is not None:
+            by_entry[completion.service_entry_id].append(
+                LinkedCompletion(
+                    id=required(completion.id, "id"),
+                    reminder_id=completion.reminder_id,
+                    reminder_title=title,
+                    date=completion.date,
+                )
+            )
+    return by_entry
 
 
 def _attachments_for(db: Session, entry: ServiceEntry) -> list[Attachment]:
@@ -93,7 +126,7 @@ def create_entry(
     db.commit()
     db.refresh(entry)
     recalculate_current_mileage(db)
-    return _to_read(entry, [])
+    return _to_read(entry, [], [])
 
 
 def update_entry(
@@ -120,7 +153,11 @@ def update_entry(
     db.refresh(entry)
     recalculate_current_mileage(db)
 
-    return _to_read(entry, _attachments_for(db, entry))
+    return _to_read(
+        entry,
+        _attachments_for(db, entry),
+        _completions_for(db, [entry_id])[entry_id],
+    )
 
 
 def delete_entry(db: Session, entry: ServiceEntry) -> None:
@@ -155,4 +192,9 @@ def list_entries(db: Session) -> list[ServiceEntryRead]:
     ).all():
         if attachment.service_entry_id is not None:
             by_entry[attachment.service_entry_id].append(attachment)
-    return [_to_read(entry, by_entry[entry.id]) for entry in entries if entry.id is not None]
+    completions = _completions_for(db, entry_ids)
+    return [
+        _to_read(entry, by_entry[entry.id], completions[entry.id])
+        for entry in entries
+        if entry.id is not None
+    ]

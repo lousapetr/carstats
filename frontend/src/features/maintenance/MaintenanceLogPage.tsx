@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { maintenanceApi } from '../../api/maintenance'
 import { completionsApi } from '../../api/reminders'
 import { ActionMenu } from '../../components/ui/ActionMenu'
@@ -28,6 +28,7 @@ import type { ServiceEntry, ServiceEntryInput } from '../../types'
 import { AttachmentUploader } from '../attachments/AttachmentUploader'
 import type { LinkCompletionState } from '../reminders/linkCompletion'
 import { MaintenanceForm } from './MaintenanceForm'
+import { useServiceEntries } from './useServiceEntries'
 
 function toFormValues(entry: ServiceEntry) {
   return {
@@ -69,7 +70,7 @@ export function MaintenanceLogPage() {
   const clearLink = () =>
     navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })
 
-  const entriesQuery = useQuery({ queryKey: ['service-entries'], queryFn: maintenanceApi.list })
+  const entriesQuery = useServiceEntries()
   const { data: entries, isPending, isError, refetch } = entriesQuery
 
   const startEditing = (entry: ServiceEntry) => {
@@ -147,7 +148,10 @@ export function MaintenanceLogPage() {
   const linkMutation = useMutation({
     mutationFn: ({ completionId, entryId }: { completionId: number; entryId: number }) =>
       completionsApi.link(completionId, entryId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reminders'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['reminders'] })
+      queryClient.invalidateQueries({ queryKey: ['service-entries'] })
+    },
   })
 
   const submitCreate = async (data: ServiceEntryInput) => {
@@ -265,6 +269,19 @@ export function MaintenanceLogPage() {
                 {entry.description && (
                   <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                     {entry.description}
+                  </div>
+                )}
+                {entry.completions.length > 0 && (
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {entry.completions.map((c) => (
+                      <Link
+                        key={c.id}
+                        to={`/reminders/${c.reminder_id}`}
+                        className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-700 underline-offset-2 hover:underline dark:bg-gray-800 dark:text-gray-300"
+                      >
+                        Splněno: {c.reminder_title}
+                      </Link>
+                    ))}
                   </div>
                 )}
               </div>
