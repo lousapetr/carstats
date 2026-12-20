@@ -147,8 +147,8 @@ the current base images, and a weekly scheduled CI run rebuilds `main` even
 without commits and republishes `:<sha>` (plus `:main` and a dated
 `:<sha>-<YYYYMMDD>`). `./deploy.sh` always pulls the tag, even when the checkout
 has not moved, so the next deploy picks up patched base images; `cloudflared`
-is pulled on every deploy as well. Nothing pulls them unattended: run
-`./deploy.sh` (or the monthly pass under "Keeping the VM patched") to apply them.
+is pulled on every deploy as well. Between deploys, a weekly cron job pulls
+both (see "Keeping the VM patched").
 GitHub disables scheduled workflows after 60 days without repository activity
 (and emails about it); re-enable the CI workflow in the Actions tab, or the
 weekly rebuild silently stops.
@@ -350,6 +350,7 @@ stopped or the box is mid-reboot.
 | 03:00 daily | `backup.sh` (cron) |
 | 04:00 daily | `dnf-automatic.timer` |
 | ~04:05, if packages changed | reboot (`reboot_command` defaults to `shutdown -r +5`) |
+| 06:00 Monday | image refresh (cron, below) |
 
 `dnf-automatic` itself never touches the containers; the hour of separation is
 there so a slow backup can't meet a dependency solve. If you move the backup
@@ -371,13 +372,18 @@ sudo dnf needs-restarting -r || sudo reboot
 cannot bring them back after a reboot — always `up -d` before rebooting.
 `needs-restarting -r` exits 1 when a reboot *is* needed, hence `||`, not `&&`.
 
-Pull the images in the same pass, to pick up the newest `cloudflared:latest` and
-the weekly rebuild of the deployed app tag without a deploy:
+**Weekly image refresh.** A cron job pulls the newest `cloudflared:latest` and
+CI's weekly rebuild of the *deployed* app tag (pinned in
+`docker-compose.override.yml`), recreating only containers whose image changed.
+It never deploys a new commit, so no migration runs unattended. `crontab -e`:
 
-```bash
-cd ~/carstats && docker compose pull && docker compose up -d
-docker image prune -f
 ```
+0 6 * * 1 cd ~/carstats && { docker compose pull -q && docker compose up -d && docker image prune -f; } 2>&1 | logger -t carstats-refresh
+```
+
+It must run after CI's scheduled rebuild (the `cron:` in
+`.github/workflows/ci.yml`, in UTC) has finished; if that run failed, the job
+finds nothing new. Check it with `journalctl -t carstats-refresh`.
 
 **Verifying:** the journal only survives reboots once `/var/log/journal` exists:
 
