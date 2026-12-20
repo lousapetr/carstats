@@ -71,7 +71,10 @@ function CompletionEditForm({
         mileage_km: values.mileage_km ?? null,
         note: values.note?.trim() || null,
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reminders'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['reminders'] })
+      queryClient.invalidateQueries({ queryKey: ['service-entries'] })
+    },
     meta: { successMessage: 'Změny uloženy.' },
   })
   const {
@@ -138,6 +141,7 @@ function LinkExistingDialog({
       queryClient.invalidateQueries({ queryKey: ['reminders'] })
       queryClient.invalidateQueries({ queryKey: ['service-entries'] })
     },
+    onError: () => queryClient.invalidateQueries({ queryKey: ['service-entries'] }),
     meta: { successMessage: 'Servisní záznam připojen.' },
   })
 
@@ -290,6 +294,7 @@ export function ReminderDetailPage() {
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['reminders'] })
     queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    queryClient.invalidateQueries({ queryKey: ['service-entries'] })
   }
 
   const updateMutation = useMutation({

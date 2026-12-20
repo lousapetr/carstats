@@ -167,6 +167,23 @@ dashboard keeps its by-status order. A completed non-recurring reminder can be r
 bypasses). Completions are editable and deletable without touching the schedule. Completion mileage
 is not validated and never feeds `recalculate_current_mileage`.
 
+A completion may link to a `ServiceEntry` (`service_entry_id`, `ON DELETE SET NULL`, so deleting the
+entry just unlinks it). The link is many-to-one: one entry may serve several completions (one garage
+visit, several reminders), and `ServiceEntryRead.completions` (`{id, reminder_id, reminder_title,
+date}`, one batched query) carries the reverse direction, read-only — the maintenance log shows it as
+"Splněno: …" badges. A link is made in one of three ways:
+- linking an existing entry while completing: the dialog's "Připojit existující" sends `service_entry_id`
+  with `POST /reminders/{id}/complete`, validated before anything is written and stored in the same
+  commit as the roll-forward;
+- linking an existing entry later: the history item's "Připojit existující záznam" calls
+  `PUT /reminder-completions/{id}/service-entry`; both pick the entry with `ServiceEntryPicker`;
+- creating a new entry: the dialog's "Vytvořit nový" (or the history item's "Vytvořit servisní
+  záznam") navigates to `/maintenance` with router state `linkCompletion`, the page pre-fills its create
+  form, and once the entry is saved (draft or complete) it calls the same `PUT`.
+
+Anything that changes a completion or a reminder's title also invalidates `['service-entries']`, so
+the badges stay current.
+
 `Attachment` has three nullable owner FKs (`service_entry_id`, `reminder_id`,
 `reminder_completion_id`, all `ON DELETE CASCADE`) and a check constraint `ck_attachment_one_owner`
 requiring exactly one. Files live in `uploads/<service_entry_id>/` (service entries, unchanged),
@@ -178,18 +195,6 @@ ignored, so a new allowed type needs a signature in `_sniff_content_type`. Uploa
 data volume has less than `MIN_FREE_BYTES` free. Every response carries `nosniff`, and the SPA a
 Content-Security-Policy (`main.py`) that allows only same-origin resources and no inline code or eval;
 the browser checks fail on any violation.
-
-A completion can also be created already linked (`service_entry_id` on `POST /reminders/{id}/complete`,
-validated before anything is written, same commit as the roll-forward). The link is many-to-one: several
-completions may point at one entry, and `ServiceEntryRead.completions` carries that reverse direction
-(`{id, reminder_id, reminder_title, date}`, read-only, built with one batched query). The completion dialog
-and the history's "Připojit existující záznam" pick the entry with `ServiceEntryPicker`.
-
-A completion may link to a `ServiceEntry` (`service_entry_id`, `ON DELETE SET NULL`, so deleting the
-entry just unlinks it). The link is made from the frontend: the completion dialog's "Vytvořit servisní
-záznam" (or the history item's action) navigates to `/maintenance` with router state
-`linkCompletion`, the page pre-fills its create form, and once the entry is saved (draft or complete)
-it calls `PUT /reminder-completions/{id}/service-entry`.
 
 ### Currency: snapshot for the entry's date, not live conversion
 

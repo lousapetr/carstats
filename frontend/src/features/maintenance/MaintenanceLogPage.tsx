@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { maintenanceApi } from '../../api/maintenance'
@@ -28,6 +28,7 @@ import type { ServiceEntry, ServiceEntryInput } from '../../types'
 import { AttachmentUploader } from '../attachments/AttachmentUploader'
 import type { LinkCompletionState } from '../reminders/linkCompletion'
 import { MaintenanceForm } from './MaintenanceForm'
+import { useServiceEntries } from './useServiceEntries'
 
 function toFormValues(entry: ServiceEntry) {
   return {
@@ -69,7 +70,7 @@ export function MaintenanceLogPage() {
   const clearLink = () =>
     navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })
 
-  const entriesQuery = useQuery({ queryKey: ['service-entries'], queryFn: maintenanceApi.list })
+  const entriesQuery = useServiceEntries()
   const { data: entries, isPending, isError, refetch } = entriesQuery
 
   const startEditing = (entry: ServiceEntry) => {

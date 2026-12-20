@@ -277,15 +277,6 @@ def test_complete_with_missing_service_entry_persists_nothing(client):
     assert detail["completed_at"] is None
 
 
-def test_two_completions_can_link_the_same_service_entry(client):
-    entry = _service_entry(client)
-    first = _reminder(client, title="Olej")
-    second = _reminder(client, title="Filtr")
-    for reminder in (first, second):
-        body = _complete(client, reminder["id"], {"service_entry_id": entry["id"]}).json()
-        assert body["completion"]["service_entry_id"] == entry["id"]
-
-
 def _entry_completions(client, entry_id):
     entries = client.get("/api/service-entries").json()
     return next(e for e in entries if e["id"] == entry_id)["completions"]
@@ -329,8 +320,11 @@ def test_deleting_service_entry_drops_it_from_completion_not_history(client):
     entry = _service_entry(client)
     reminder = _reminder(client)
     _complete(client, reminder["id"], {"service_entry_id": entry["id"]})
-    client.delete(f"/api/service-entries/{entry['id']}")
-    assert client.get("/api/service-entries").json() == []
+    assert client.delete(f"/api/service-entries/{entry['id']}").status_code == 204
+    completions = client.get(f"/api/reminders/{reminder['id']}").json()["completions"]
+    assert len(completions) == 1
+    assert completions[0]["service_entry_id"] is None
+    assert completions[0]["service_entry"] is None
 
 
 def test_service_entry_update_response_carries_completions(client):

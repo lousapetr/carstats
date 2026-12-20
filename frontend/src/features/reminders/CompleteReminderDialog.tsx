@@ -1,10 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useCallback } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { carApi } from '../../api/car'
-import { maintenanceApi } from '../../api/maintenance'
 import { remindersApi } from '../../api/reminders'
 import { Button } from '../../components/ui/Button'
 import { dateInputClass, Field, inputClass } from '../../components/ui/Field'
@@ -12,6 +12,7 @@ import { LoadingState } from '../../components/ui/LoadingState'
 import { Modal } from '../../components/ui/Modal'
 import { todayIso } from '../../lib/dates'
 import type { Reminder } from '../../types'
+import { useServiceEntries } from '../maintenance/useServiceEntries'
 import { startLinkedServiceEntry } from './linkCompletion'
 import { ServiceEntryPicker } from './ServiceEntryPicker'
 
@@ -54,19 +55,17 @@ function CompleteForm({
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       queryClient.invalidateQueries({ queryKey: ['service-entries'] })
     },
+    onError: () => queryClient.invalidateQueries({ queryKey: ['service-entries'] }),
     meta: { successMessage: 'Připomínka splněna.' },
   })
 
-  const { data: serviceEntries } = useQuery({
-    queryKey: ['service-entries'],
-    queryFn: maintenanceApi.list,
-  })
+  const { data: serviceEntries } = useServiceEntries()
   const noEntries = serviceEntries?.length === 0
 
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     formState: { errors, isSubmitting },
   } = useForm<DialogInput, unknown, DialogValues>({
@@ -79,9 +78,15 @@ function CompleteForm({
       serviceEntryId: null,
     },
   })
-  const date = watch('date')
-  const serviceLink = watch('serviceLink')
-  const serviceEntryId = watch('serviceEntryId')
+  const [date, serviceLink, serviceEntryId] = useWatch({
+    control,
+    name: ['date', 'serviceLink', 'serviceEntryId'],
+  })
+
+  const onPick = useCallback(
+    (id: number | null) => setValue('serviceEntryId', id, { shouldValidate: id !== null }),
+    [setValue],
+  )
 
   const busy = isSubmitting || mutation.isPending
 
@@ -142,7 +147,7 @@ function CompleteForm({
           <ServiceEntryPicker
             targetDate={date}
             value={serviceEntryId}
-            onChange={(id) => setValue('serviceEntryId', id, { shouldValidate: true })}
+            onChange={onPick}
           />
           {errors.serviceEntryId && (
             <p className="text-xs text-red-600">{errors.serviceEntryId.message}</p>

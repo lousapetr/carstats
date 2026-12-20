@@ -1,6 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
-import { useId, useMemo, useState } from 'react'
-import { maintenanceApi } from '../../api/maintenance'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { ErrorState } from '../../components/ui/ErrorState'
 import { LoadingState } from '../../components/ui/LoadingState'
@@ -8,6 +6,7 @@ import { formatDate } from '../../lib/dates'
 import { formatCzk, formatKm } from '../../lib/format'
 import { SERVICE_TYPE_LABELS } from '../../lib/serviceTypes'
 import type { ServiceEntry } from '../../types'
+import { useServiceEntries } from '../maintenance/useServiceEntries'
 
 const COLLAPSED_COUNT = 5
 const DAY_MS = 86_400_000
@@ -37,14 +36,16 @@ export function ServiceEntryPicker({
 }: {
   targetDate: string
   value: number | null
-  onChange: (id: number) => void
+  onChange: (id: number | null) => void
 }) {
   const name = useId()
   const [showAll, setShowAll] = useState(false)
-  const { data, isPending, isError, refetch } = useQuery({
-    queryKey: ['service-entries'],
-    queryFn: maintenanceApi.list,
-  })
+  const { data, isPending, isError, refetch } = useServiceEntries()
+
+  // Drops a selection whose entry no longer exists (deleted elsewhere).
+  useEffect(() => {
+    if (data && value !== null && !data.some((e) => e.id === value)) onChange(null)
+  }, [data, value, onChange])
 
   const sorted = useMemo(
     () => sortByDateDistance(data ?? [], targetDate || '9999-12-31'),
@@ -84,6 +85,7 @@ export function ServiceEntryPicker({
               type="radio"
               name={name}
               className="mt-1"
+              value={entry.id}
               checked={value === entry.id}
               onChange={() => onChange(entry.id)}
             />
