@@ -5,7 +5,7 @@ on:
   pull_request:
   # Weekly rebuild of main: picks up patched base images even without commits.
   schedule:
-    - cron: "23 4 * * 1"
+    - cron: "23 2 * * 1"
   workflow_dispatch:
 
 permissions:
